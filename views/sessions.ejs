@@ -26,7 +26,7 @@
     <% if (typeof importedCount === 'number') { %>
       <div class="k-card" style="margin:16px 0;padding:14px 18px;border-color:rgba(245,197,24,0.45);background:rgba(245,197,24,0.06);font-size:0.86rem;color:var(--text-primary);">
         <% if (importedCount > 0) { %>
-          Synced <%= importedCount %> broker trade<%= importedCount === 1 ? '' : 's' %> (sensitive account numbers, logins, and dollar balances stripped automatically). Matching live sessions have been verified.
+          Imported <%= importedCount %> trade row<%= importedCount === 1 ? '' : 's' %>. Possible matches are not broker verification. Review them carefully.
         <% } else { %>
           No new trade rows detected in the uploaded file. Export your Trade History Report (.html or .csv) from MT4, MT5, cTrader, or TradingView and try again.
         <% } %>
@@ -35,32 +35,33 @@
 
     <div id="broker-import-panel" class="k-card" style="display:none;margin:18px 0;padding:22px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
-        <div class="k-panel-title"><span class="k-kanji k-kanji--sm">改</span>UNFORGEABLE READ-ONLY BROKER VERIFICATION</div>
-        <span style="font-family:var(--font-mono);font-size:0.56rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);">One-Time Investor Password · Read-Only API · Official Statements</span>
+        <div class="k-panel-title"><span class="k-kanji k-kanji--sm">改</span>BROKER HISTORY</div>
+        <span style="font-family:var(--font-mono);font-size:0.56rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);">Report Import · Read-Only Connection Not Yet Available</span>
       </div>
       <p style="font-size:0.84rem;color:var(--text-secondary);line-height:1.7;margin:0 0 14px;">
-        Link your <strong>Read-Only Investor Password</strong> (MT4/MT5) or <strong>Read-Only API Key</strong> once so KAIZEN automatically skims and verifies every new <code>LIVE</code> session you log (even if you don't enter Entry, SL, or TP in KAIZEN). If your prop firm doesn't provide an Investor Password, upload your official <strong>.html / .csv</strong> statement or paste an official <strong>MT5 Journal execution log</strong> (plain typed lines are rejected to prevent trade forgery).
+        Upload an MT5 report or journal line to find possible matches. Uploaded files and text can be edited and are not independent proof. Review all matches.
+        A real read-only broker connection is not available yet. Do not enter any credentials.
       </p>
       <form action="/dashboard/sessions/import-broker" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="returnTo" value="/dashboard/sessions">
 
         <div style="font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px;font-weight:700;">
-          OPTION 1: ONE-TIME READ-ONLY BROKER API KEY OR INVESTOR PASSWORD (AUTO-SKIMS EVERY SESSION)
+          OPTION 1: READ-ONLY BROKER CONNECTION (NOT YET AVAILABLE)
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px;">
           <div>
             <label class="k-fieldlabel">READ-ONLY BROKER API KEY</label>
-            <input type="password" name="brokerApiKey" class="k-input" placeholder="Paste Read-Only Broker API Key">
+            <input type="password" class="k-input" placeholder="Not available yet" disabled>
           </div>
           <div>
             <label class="k-fieldlabel">OR INVESTOR (READ-ONLY) PASSWORD</label>
-            <input type="password" name="investorPassword" class="k-input" placeholder="Paste Prop Firm Investor Password">
+            <input type="password" class="k-input" placeholder="Not available yet" disabled>
           </div>
         </div>
 
         <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px;">
           <div style="font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:8px;">
-            OPTION 2: PROP FIRMS WITHOUT INVESTOR PASSWORD · UPLOAD REPORT (.HTML / .CSV) OR OFFICIAL MT5 EXECUTION LOG
+            OPTION 2: UPLOAD REPORT (.HTML / .CSV) OR MT5 JOURNAL LINE
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <div>
@@ -75,7 +76,7 @@
         </div>
 
         <div style="display:flex;align-items:center;gap:12px;">
-          <button type="submit" class="btn-primary">Connect Read-Only Link &amp; Verify Trades</button>
+          <button type="submit" class="btn-primary">Import Trade History</button>
           <a href="/za/reputation/<%= user.id || user._id %>#traders-card" style="font-family:var(--font-mono);font-size:0.64rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);text-decoration:underline;">View Branded Trader's Card &amp; Dossier</a>
         </div>
       </form>
@@ -123,6 +124,15 @@
               <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                 <%= (s.notes || (s.plan && !s.plan.skipped ? 'Planned: ' + (s.plan.setup || '') : 'No notes yet')).substring(0,110) %>
               </div>
+              <% if (s.brokerVerification && s.brokerVerification.status === 'REPORT_MATCHED') { var candidate = s.brokerVerification; %>
+                <div style="font-size:0.72rem;color:var(--text-secondary);margin-top:7px;line-height:1.5;">
+                  Possible report match: <%= candidate.matchedInstrument %> <%= candidate.matchedDirection %>
+                  <% if (candidate.openTime) { %> · <%= new Date(candidate.openTime).toLocaleString() %><% } %>
+                  <% if (candidate.entryPrice) { %> · entry <%= candidate.entryPrice %><% } %>
+                  <% if (candidate.exitPrice) { %> · exit <%= candidate.exitPrice %><% } %>
+                  <br>Check the report. This is not broker verification.
+                </div>
+              <% } %>
             </div>
             <span class="k-gold" style="font-family:var(--font-mono);">→</span>
           </a>

@@ -267,17 +267,40 @@
         if (threadId && window.kaizenStream) {
           var live = addMsg('kaizen', '');
           var streamBuf = '';
+          var visible = '';
+          var erasing = false;
+          var pendingDone = null;
+          function eraseFailed() {
+            var chars = Array.from(visible);
+            if (!chars.length || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+              visible = streamBuf;
+              erasing = false;
+              if (live) renderCoachParas(live, visible);
+              if (pendingDone) { var done = pendingDone; pendingDone = null; done(); }
+              return;
+            }
+            visible = chars.slice(0, -Math.max(1, Math.ceil(chars.length / 12))).join('');
+            if (live) renderCoachParas(live, visible);
+            setTimeout(eraseFailed, 16);
+          }
           window.kaizenStream('/kaizen-ai/ask', Object.assign({ threadId: threadId, stream: 1 }, payload), {
             onDelta: function (t) {
               if (typing) typing.hidden = true;
               streamBuf += t;
-              if (live) renderCoachParas(live, streamBuf);
+              if (!erasing) { visible = streamBuf; if (live) renderCoachParas(live, visible); }
               scrollBottom();
             },
+            onReset: function () {
+              streamBuf = '';
+              if (!erasing) { erasing = true; eraseFailed(); }
+              if (typing) typing.hidden = false;
+            },
             onDone: function (ev) {
-              // The server ships the final reply asterisk-free — swap it in.
-              if (ev && ev.final != null && live) renderCoachParas(live, ev.final);
-              finish();
+              var complete = function () {
+                if (ev && ev.final != null && live) renderCoachParas(live, ev.final);
+                finish();
+              };
+              if (erasing) pendingDone = complete; else complete();
             },
             onError: function (msg) {
               if (typing) typing.hidden = true;

@@ -16,7 +16,13 @@ function failureType(err) {
 function providerFailed(provider, err) {
   if (!names[provider]) return;
   const type = failureType(err);
-  console.error('AI provider ' + provider + ' failed (' + type + ').');
+  // Only fixed categories, never raw provider bodies which can contain private data.
+  const raw = String((err && err.message) || '');
+  let hint = '';
+  if (/credit balance.*too low|insufficient (?:credits|balance)/i.test(raw)) hint = 'insufficient credit reported';
+  else if (/specified (?:workspace )?API usage limits|spend limit/i.test(raw)) hint = 'usage limit reported';
+  else if (/no longer available|model.*(?:not found|not available)|no provider serves/i.test(raw)) hint = 'model unavailable reported';
+  console.error('AI provider ' + provider + ' failed (' + type + (hint ? ', ' + hint : '') + ').');
   const to = (process.env.AI_ALERT_EMAIL || '').trim();
   if (!to || !process.env.RESEND_API_KEY) return;
   const now = Date.now();

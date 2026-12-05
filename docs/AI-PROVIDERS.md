@@ -2,7 +2,7 @@
 
 KAIZEN tries configured providers in order: Anthropic Claude, Google Gemini, then OpenRouter. Every new request starts at the top of the list. Failover is triggered by a failed request, not by monitoring credit balances. Failures can also be caused by rate limits, network problems, invalid keys, model availability, or provider outages. Each attempt can incur charges according to provider terms.
 
-Session reviews stream as the provider writes. If a stream fails or ends without a completion signal, the failed response and its extraction tail are discarded, the next configured provider starts immediately, and the browser erases the visible partial response before displaying the replacement. Reduced-motion settings skip the animation. Only the successful provider's response is saved. If no provider succeeds, the saved session review is explicitly labeled as a limited automated response; it is not a full AI review. Other chat surfaces still stream and cannot automatically switch after text has already been displayed.
+Session reviews stream as the provider writes. If a stream fails or ends without a completion signal, the failed response and its extraction tail are discarded, the next configured provider starts immediately, and the browser erases the visible partial response before displaying the replacement. Reduced-motion settings skip the animation. Only the successful provider's response is saved. If no provider succeeds, the saved session review is explicitly labeled as a limited automated response; it is not a full AI review. KAIZEN AI chat also resets a failed partial stream before displaying the next provider. If all providers fail, chat says a personalized response is unavailable rather than presenting a generic coaching reply as AI output.
 
 ## Owner warning setup
 
@@ -25,3 +25,9 @@ Confirm the live Gemini billing tier and the OpenRouter model, billing and priva
 ## Deferred feature: image transcription and analysis
 
 Owner decision: plan only, not implemented. Wait for the owner to top up the providers and give explicit approval before building. The earlier concept is to let traders submit setup images for an editable draft and confirmation, and separately review session charts alongside confirmed rules and session notes. Include clear notice of actual recipients and image handling, allow removing each chosen image, and avoid overstating what the image shows. Existing session review does not send stored session screenshots to the AI. Existing KAIZEN AI chat can send a newly attached image to a configured provider; this deferred work does not enable or change that existing behavior.
+
+## Diagnosing a provider outage
+
+The OpenRouter default is `google/gemini-3.1-flash-lite-preview` instead of the retired `google/gemini-2.5-flash` route. This is a paid preview model and availability, quality, billing and privacy settings can change. An `OPENROUTER_MODEL` value in Render overrides the application default: the owner must update or remove any old explicit override after confirming the new model's terms and costs. This change has not been tested with production keys. A default or model name alone does not guarantee access.
+
+The logs report a coarse HTTP status and, for a small set of recognized messages, a fixed safe category such as reported credit shortage, usage limit, or model unavailable. They do not intentionally print full provider error bodies from KAIZEN AI chat. HTTP 400 or 404 alone does not establish the cause. Check the provider dashboard, the configured model names, billing and any spending limits. Do not paste keys or OAuth callback codes into chat or logs. Existing older log entries may already contain provider error bodies.

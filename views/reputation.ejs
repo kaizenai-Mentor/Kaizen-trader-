@@ -170,7 +170,7 @@
       var minDossierReq = 10;
       var recDossierReq = 15;
       var ds = (typeof dossier !== 'undefined' && dossier) ? dossier : {
-        verificationId: 'KZN-2026-VERIFIED',
+        verificationId: 'KZN-RECORD',
         username: (profileUser && profileUser.username) || 'Trader',
         memberSince: '2026',
         kaizenScore: disciplineScore || 0,
@@ -180,14 +180,15 @@
         recommendedSessions: recDossierReq,
         dossierUnlocked: (totalSessions || 0) >= minDossierReq,
         sessionsRemaining: Math.max(0, minDossierReq - (totalSessions || 0)),
-        brokerConnection: (profileUser && profileUser.brokerConnection && profileUser.brokerConnection.active) ? profileUser.brokerConnection : null,
+        brokerConnection: null,
+        reportMatchedCount: 0,
         studySessions: 0,
         brokerVerifiedCount: 0,
         topInstruments: ['Multi-Asset'],
         topStrategies: ['Structured System'],
         riskPerTrade: '1% predefined risk per trade',
         howITrade: ((profileUser && profileUser.username) || 'This trader') + ' operates a structured trading methodology governed by pre-trade checklist confirmation and strict risk discipline.',
-        behavioralSummary: 'KAIZEN Memory tracks pre-session plans, chart studies, and post-session reflections to establish a verified behavioral track record.',
+        behavioralSummary: 'KAIZEN Memory tracks pre-session plans, chart studies, and post-session reflections to establish a documented behavioral record.',
         memorableDecisions: [],
         pnlSummary: {
           decidedTrades: 0,
@@ -196,23 +197,23 @@
           breakevens: 0,
           winRate: 0,
           netR: 0,
-          netRLabel: '0.0R',
+          netRLabel: 'Unavailable',
           netReturnPct: 0,
-          netReturnPctLabel: '0.0%',
-          avgRRLabel: '1 : 2.0',
-          bestTradeLabel: '0.0R',
+          netReturnPctLabel: 'Unavailable',
+          avgRRLabel: 'Unavailable',
+          bestTradeLabel: 'Unavailable',
           profitFactor: 0,
-          profitFactorLabel: '0.00',
+          profitFactorLabel: 'Unavailable',
           riskCeiling: '1% per trade',
-          narrative: 'Performance and P&L metrics populate automatically from decided live executions and synced read-only broker history.'
+          narrative: 'P&L and profit factor are unavailable until reliable trade data is supported.'
         }
       };
       var pnl = ds.pnlSummary || {
         decidedTrades: 0, wins: 0, losses: 0, breakevens: 0, winRate: 0,
-        netR: 0, netRLabel: '0.0R', netReturnPct: 0, netReturnPctLabel: '0.0%',
-        avgRRLabel: '1 : 2.0', bestTradeLabel: '0.0R', profitFactor: 0, profitFactorLabel: '0.00',
+        netR: 0, netRLabel: 'Unavailable', netReturnPct: 0, netReturnPctLabel: 'Unavailable',
+        avgRRLabel: 'Unavailable', bestTradeLabel: 'Unavailable', profitFactor: 0, profitFactorLabel: 'Unavailable',
         riskCeiling: ds.riskPerTrade || '1% per trade',
-        narrative: 'Performance and P&L metrics populate automatically from decided live executions and synced read-only broker history.'
+        narrative: 'P&L and profit factor are unavailable until reliable trade data is supported.'
       };
       var isDossierUnlocked = ds.totalSessions >= (ds.minRequiredSessions || 10);
       var remainingForDossier = Math.max(0, (ds.minRequiredSessions || 10) - (ds.totalSessions || 0));
@@ -235,7 +236,7 @@
           <span class="k-kanji k-kanji--md" style="background:rgba(245,197,24,0.14);border-color:rgba(245,197,24,0.65);color:#F5C518;">改</span>
           <div>
             <div style="font-family:var(--font-heading);font-weight:700;font-size:1.12rem;letter-spacing:0.06em;color:#F4F8FB;">KAIZEN OFFICIAL TRADER CERTIFICATE &amp; DOSSIER</div>
-            <div style="font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.14em;text-transform:uppercase;color:#F5C518;">AUTO-GENERATED FROM KAIZEN MEMORIES &amp; BROKER VERIFICATION</div>
+            <div style="font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.14em;text-transform:uppercase;color:#F5C518;">AUTO-GENERATED FROM KAIZEN RECORDS</div>
           </div>
         </div>
         <div style="text-align:right;">
@@ -246,17 +247,10 @@
       <% if (typeof importedCount === 'number') { %>
         <div style="margin-bottom:18px;padding:12px 16px;border-radius:12px;border:1px solid rgba(245,197,24,0.45);background:rgba(245,197,24,0.08);font-size:0.84rem;color:#F4F8FB;">
           <% if (importedCount > 0) { %>
-            Synced &amp; verified <%= importedCount %> broker trade record<%= importedCount === 1 ? '' : 's' %> (sensitive account numbers, logins, and dollar balances stripped automatically).
+            Imported <%= importedCount %> trade row<%= importedCount === 1 ? '' : 's' %>. Possible matches are not independently verified.
           <% } else { %>
-            No valid broker execution telemetry detected. Plain typed lines are rejected to prevent trade forgery — please link your One-Time Read-Only Investor Password / API Key or upload an official MT5 Journal execution log (with timestamp &amp; deal/order ticket) or .html/.csv statement below.
+            No new trade rows were imported. Check the report format and try again.
           <% } %>
-        </div>
-      <% } %>
-
-      <% if (ds.brokerConnection && ds.brokerConnection.active) { %>
-        <div style="margin-bottom:18px;padding:11px 16px;border-radius:12px;border:1px solid rgba(22,163,74,0.45);background:rgba(22,163,74,0.12);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:0.8rem;color:#F4F8FB;">
-          <span><strong style="color:#4ADE80;">● ONE-TIME READ-ONLY BROKER LINK ACTIVE:</strong> <%= ds.brokerConnection.platform %> · <%= ds.brokerConnection.server %> (<%= ds.brokerConnection.maskedAccount %>)</span>
-          <span style="font-family:'DM Mono',monospace;font-size:0.58rem;color:#A3B1BF;">Auto-skims &amp; verifies every new LIVE session</span>
         </div>
       <% } %>
 
@@ -294,7 +288,7 @@
         <div style="background:#F4F8FB;border:1px solid #DCE6EE;border-radius:14px;padding:16px;color:#0A0A0A;">
           <div style="font-family:'DM Mono',monospace;font-size:0.52rem;letter-spacing:0.12em;text-transform:uppercase;color:#41566B;">LOGGED SESSIONS</div>
           <div style="font-family:var(--font-heading);font-size:1.45rem;font-weight:700;color:#0A0A0A;margin-top:4px;"><%= ds.totalSessions %></div>
-          <div style="font-family:'DM Mono',monospace;font-size:0.54rem;color:#1A2F4A;margin-top:2px;font-weight:600;">Broker-Verified: <%= ds.brokerVerifiedCount %></div>
+          <div style="font-family:'DM Mono',monospace;font-size:0.54rem;color:#1A2F4A;margin-top:2px;font-weight:600;">Possible report matches: <%= ds.reportMatchedCount || 0 %></div>
         </div>
         <div style="background:#F4F8FB;border:1px solid #DCE6EE;border-radius:14px;padding:16px;color:#0A0A0A;" id="dossier-focus-box">
           <div style="font-family:'DM Mono',monospace;font-size:0.52rem;letter-spacing:0.12em;text-transform:uppercase;color:#41566B;">PRIMARY FOCUS</div>
@@ -343,23 +337,23 @@
       <!-- ═══ SECTION II: VERIFIED PERFORMANCE & P&L RECORD ═══ -->
       <div id="dossier-pnl-box" style="margin-bottom:18px;">
         <div style="font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.15em;text-transform:uppercase;color:#F5C518;font-weight:700;margin-bottom:8px;">
-          SECTION II · VERIFIED PERFORMANCE &amp; P&amp;L RECORD
+          SECTION II · PERFORMANCE &amp; P&amp;L RECORD
         </div>
         <div style="background:rgba(244,248,251,0.95);color:#0A0A0A;border:1px solid #DCE6EE;border-radius:16px;padding:22px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
             <div style="font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.14em;text-transform:uppercase;color:#1A2F4A;font-weight:600;">EXECUTION EXPECTANCY &amp; CUMULATIVE P&amp;L SUMMARY</div>
-            <span style="font-family:'DM Mono',monospace;font-size:0.54rem;color:#41566B;">Computed from Verified Live Sessions &amp; Declared Risk Ceiling (<%= ds.riskPerTrade %>)</span>
+            <span style="font-family:'DM Mono',monospace;font-size:0.54rem;color:#41566B;">Self-reported outcomes. P&amp;L is not independently verified.</span>
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px;">
             <div style="background:#0A0A0A;border:1px solid rgba(245,197,24,0.5);border-radius:12px;padding:14px;color:#F4F8FB;">
               <div style="font-family:'DM Mono',monospace;font-size:0.5rem;letter-spacing:0.12em;text-transform:uppercase;color:#A3B1BF;">NET P&amp;L RETURN</div>
-              <div style="font-family:var(--font-heading);font-size:1.3rem;font-weight:700;color:<%= pnl.netR >= 0 ? '#F5C518' : '#F87171' %>;margin-top:4px;" data-redactable="pnl"><%= pnl.netReturnPctLabel %> (<%= pnl.netRLabel %>)</div>
+              <div style="font-family:var(--font-heading);font-size:1.3rem;font-weight:700;color:<%= pnl.netR >= 0 ? '#F5C518' : '#F87171' %>;margin-top:4px;" data-redactable="pnl"><%= pnl.netReturnPctLabel %></div>
               <div style="font-family:'DM Mono',monospace;font-size:0.52rem;color:#A3B1BF;margin-top:2px;">At <%= ds.riskPerTrade %></div>
             </div>
             <div style="background:#FFFFFF;border:1px solid #DCE6EE;border-radius:12px;padding:14px;color:#0A0A0A;">
-              <div style="font-family:'DM Mono',monospace;font-size:0.5rem;letter-spacing:0.12em;text-transform:uppercase;color:#41566B;">LIVE WIN RATE</div>
-              <div style="font-family:var(--font-heading);font-size:1.3rem;font-weight:700;color:#1A2F4A;margin-top:4px;" data-redactable="pnl"><%= pnl.winRate %>%</div>
+              <div style="font-family:'DM Mono',monospace;font-size:0.5rem;letter-spacing:0.12em;text-transform:uppercase;color:#41566B;">SELF-REPORTED WIN RATE</div>
+              <div style="font-family:var(--font-heading);font-size:1.3rem;font-weight:700;color:#1A2F4A;margin-top:4px;" data-redactable="pnl"><%= pnl.wins + pnl.losses > 0 ? pnl.winRate + '%' : 'Unavailable' %></div>
               <div style="font-family:'DM Mono',monospace;font-size:0.52rem;color:#41566B;margin-top:2px;" data-redactable="pnl"><%= pnl.wins %>W · <%= pnl.losses %>L · <%= pnl.breakevens %>BE</div>
             </div>
             <div style="background:#FFFFFF;border:1px solid #DCE6EE;border-radius:12px;padding:14px;color:#0A0A0A;">
@@ -381,7 +375,7 @@
       <!-- One-Click Privacy Redaction Controls (Trader Right to Redact) -->
       <div style="background:rgba(26,47,74,0.45);border:1px solid rgba(244,248,251,0.14);border-radius:14px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
         <div style="font-size:0.78rem;color:#C4D0DC;">
-          <strong style="color:#F5C518;">Privacy &amp; Redaction Controls:</strong> Zero bank details, logins, or dollar balances are ever collected. Toggle to redact details on your card &amp; PDF:
+          <strong style="color:#F5C518;">Privacy &amp; Redaction Controls:</strong> Reports may contain sensitive details. Review the file before uploading. Toggle to redact details on your card &amp; PDF:
         </div>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-family:'DM Mono',monospace;font-size:0.6rem;">
           <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" id="chk-redact-pairs" onchange="toggleDossierRedact('instruments', this.checked);updatePdfDownloadHref();"> Redact Pairs</label>
@@ -394,10 +388,10 @@
       <!-- Official KAIZEN Logo + Founder Authentication Signature & Vermillion Seal -->
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;padding-top:18px;border-top:1px solid rgba(245,197,24,0.28);">
         <div style="display:flex;align-items:center;gap:12px;">
-          <span class="k-seal" title="Verified by KAIZEN">改</span>
+          <span class="k-seal" title="KAIZEN record">改</span>
           <div>
-            <div style="font-family:var(--font-heading);font-size:0.84rem;font-weight:700;color:#F4F8FB;">AUTHENTICATED BY KAIZEN</div>
-            <div style="font-size:0.74rem;color:#A3B1BF;">Tamper-evident behavioral &amp; execution certificate · <%= mantleNetwork || 'Mantle Network' %></div>
+            <div style="font-family:var(--font-heading);font-size:0.84rem;font-weight:700;color:#F4F8FB;">GENERATED BY KAIZEN</div>
+            <div style="font-size:0.74rem;color:#A3B1BF;">Trading history is not independently broker verified.</div>
           </div>
         </div>
         <div style="text-align:right;">
@@ -420,7 +414,7 @@
           <% } %>
         </div>
         <button type="button" onclick="var f=document.getElementById('rep-broker-sync');if(f)f.style.display=f.style.display==='none'?'block':'none';" class="btn-outline" style="font-size:0.78rem;padding:10px 18px;color:#F4F8FB;border-color:rgba(245,197,24,0.45);">
-          Link Read-Only Investor Password / Sync Broker
+          Import Trade History
         </button>
       </div>
 
@@ -429,28 +423,26 @@
           <input type="hidden" name="returnTo" value="/za/reputation/<%= profileUser._id %>#traders-card">
 
           <div style="font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.14em;text-transform:uppercase;color:#F5C518;margin-bottom:6px;font-weight:700;">
-            OPTION 1: ONE-TIME READ-ONLY BROKER API KEY OR INVESTOR PASSWORD
+            OPTION 1: READ-ONLY BROKER CONNECTION (NOT YET AVAILABLE)
           </div>
-          <p style="font-size:0.78rem;color:#A3B1BF;margin:0 0 12px;line-height:1.6;">
-            Paste your <strong>Read-Only Broker API Key</strong> or <strong>Prop Firm Investor (Read-Only) Password</strong> once. KAIZEN never stores your master password or bank details — whenever you log a new <code>LIVE</code> session, KAIZEN automatically skims your read-only link and verifies the trade:
-          </p>
+          <p style="font-size:0.78rem;color:#A3B1BF;margin:0 0 12px;line-height:1.6;">A real read-only connection is not available yet. Do not submit credentials.</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">
             <div>
               <label class="k-fieldlabel" style="color:#F5C518;">READ-ONLY BROKER API KEY</label>
-              <input type="password" name="brokerApiKey" class="k-input" placeholder="Paste Read-Only Broker API Key">
+              <input type="password" class="k-input" placeholder="Not available yet" disabled>
             </div>
             <div>
               <label class="k-fieldlabel" style="color:#F5C518;">OR INVESTOR (READ-ONLY) PASSWORD</label>
-              <input type="password" name="investorPassword" class="k-input" placeholder="Paste Prop Firm Investor Password">
+              <input type="password" class="k-input" placeholder="Not available yet" disabled>
             </div>
           </div>
 
           <div style="border-top:1px solid rgba(244,248,251,0.12);padding-top:14px;margin-bottom:14px;">
             <div style="font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.14em;text-transform:uppercase;color:#A3B1BF;margin-bottom:6px;font-weight:700;">
-              OPTION 2: PROP FIRMS WITHOUT INVESTOR PASSWORD · UPLOAD STATEMENT (.HTML / .CSV) OR OFFICIAL MT5 EXECUTION LOG
+              OPTION 2: UPLOAD REPORT (.HTML / .CSV) OR MT5 JOURNAL LINE
             </div>
             <p style="font-size:0.75rem;color:#A3B1BF;margin:0 0 10px;line-height:1.55;">
-              If your prop firm does not issue an Investor Password, upload an exported Trade History report (<strong>.html</strong> / <strong>.csv</strong>) or paste an official <strong>MT5 Journal execution log line</strong> (must include the broker timestamp and deal/order ticket <code>#...</code> or execution price <code>at ...</code>; plain typed text is rejected to prevent forgery):
+              Upload a trade history report or paste an MT5 Journal line. A possible match is not independent verification and should be checked.
             </p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
               <div>
@@ -464,7 +456,7 @@
             </div>
           </div>
 
-          <button type="submit" class="btn-primary" style="font-size:0.82rem;padding:11px 22px;">Connect Read-Only Link &amp; Verify Trades</button>
+          <button type="submit" class="btn-primary" style="font-size:0.82rem;padding:11px 22px;">Import Trade History</button>
         </form>
       </div>
       </div>

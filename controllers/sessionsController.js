@@ -36,15 +36,14 @@ async function loadOwned(req, res) {
   return s;
 }
 
-// ── BROKER 1-TO-1 VERIFICATION HELPER ────────────────────────────
-// Enforces that one MT5/broker trade (tradeHash) can verify at most ONE session.
-// Also auto-heals any historical sessions that accidentally shared the same tradeHash.
+// Track provisional report matches and reconcile duplicate claims on sequential requests.
+// Concurrent updates are not transactionally protected; none are broker verification.
 async function getClaimedTradeHashes(userId, excludeSessionId = null) {
   const claimed = new Set();
   try {
     const verifiedDocs = await Journal.find({
       userId,
-      'brokerVerification.status': 'VERIFIED',
+      'brokerVerification.status': 'REPORT_MATCHED',
       'brokerVerification.tradeHash': { $exists: true, $ne: '' }
     }).sort({ createdAt: 1 });
 
@@ -297,7 +296,7 @@ async function postRecord(req, res) {
     const userDoc = await User.findById(req.session.user.id);
     const system = await TradingSystem.ensureForUser(userDoc);
 
-    // 1-to-1 Broker Verification at record time
+    // Find a provisional report match at record time
     if (session.sessionType === 'LIVE' && userDoc) {
       const brokerVerify = require('../services/brokerVerify');
       const claimedHashes = await getClaimedTradeHashes(req.session.user.id, session._id);
@@ -307,9 +306,9 @@ async function postRecord(req, res) {
         userDoc.brokerConnection || null,
         claimedHashes
       );
-      if (bCheck.verified && bCheck.matchedTrade) {
+      if (bCheck.matched && bCheck.matchedTrade) {
         session.brokerVerification = {
-          status: 'VERIFIED',
+          status: 'REPORT_MATCHED',
           tradeHash: bCheck.matchedTrade.tradeHash || '',
           matchedInstrument: bCheck.matchedTrade.instrument || '',
           matchedDirection: bCheck.matchedTrade.direction || '',
@@ -684,9 +683,9 @@ async function getDetail(req, res) {
   const brokerTrades = (userDoc && Array.isArray(userDoc.brokerTrades)) ? userDoc.brokerTrades : [];
   const brokerConn = (userDoc && userDoc.brokerConnection) ? userDoc.brokerConnection : null;
   const brokerCheck = brokerVerify.matchSessionWithBrokerHistory(session, brokerTrades, brokerConn, claimedHashes);
-  if (brokerCheck.verified && (!session.brokerVerification || session.brokerVerification.status !== 'VERIFIED')) {
+  if (brokerCheck.matched && (!session.brokerVerification || session.brokerVerification.status !== 'REPORT_MATCHED')) {
     session.brokerVerification = {
-      status: 'VERIFIED',
+      status: 'REPORT_MATCHED',
       tradeHash: brokerCheck.matchedTrade.tradeHash,
       matchedInstrument: brokerCheck.matchedTrade.instrument,
       matchedDirection: brokerCheck.matchedTrade.direction,
@@ -708,35 +707,27 @@ async function getDetail(req, res) {
   });
 }
 
-// ── BROKER STATEMENT IMPORT & ONE-TIME READ-ONLY INVESTOR PASSWORD / API LINK ──
+// ── BROKER REPORT IMPORT ──
 async function postImportBroker(req, res) {
-  const crypto = require('crypto');
+  // Never accept credentials until a real broker integration exists.
+  if (req.body.brokerApiKey || req.body.investorPassword) {
+    return res.status(400).send('Read-only broker connections are not available yet. Do not submit credentials.');
+  }
   const brokerVerify = require('../services/brokerVerify');
   const rawFile = (req.file && req.file.buffer) ? req.file.buffer.toString('utf8') : '';
   const rawBody = String(req.body.brokerText || '').trim();
-
-  // One-Time Read-Only Broker API Key OR Prop Firm Investor Password Link (2 side-by-side boxes)
-  const rawApiKey = String(req.body.brokerApiKey || '').trim();
-  const rawInvPass = String(req.body.investorPassword || '').trim();
-  const invPass = rawApiKey || rawInvPass;
-  const defaultPlatform = rawApiKey ? 'Read-Only Broker API Key' : 'Investor Password (Read-Only)';
-  const invPlatform = String(req.body.investorPlatform || defaultPlatform).trim();
-  const invServer = String(req.body.investorServer || 'Read-Only Sync').trim();
-  const invLogin = String(req.body.investorLogin || '').trim();
-  const hasInvestorLink = Boolean(invPass && invPass.length >= 4);
 
   const content = [rawFile, rawBody].filter(Boolean).join('\n');
   const rawReturnTo = (req.body.returnTo && String(req.body.returnTo).startsWith('/'))
     ? String(req.body.returnTo)
     : '/dashboard/sessions';
   const [basePath, hashFrag] = rawReturnTo.split('#');
-  const buildRedirect = (count, linked = false) => {
+  const buildRedirect = (count) => {
     const sep = basePath.includes('?') ? '&' : '?';
-    const extra = linked ? '&investorLinked=1' : '';
-    return `${basePath}${sep}imported=${count}${extra}${hashFrag ? '#' + hashFrag : ''}`;
+    return `${basePath}${sep}imported=${count}${hashFrag ? '#' + hashFrag : ''}`;
   };
 
-  if (!content && !hasInvestorLink) {
+  if (!content) {
     return res.redirect(buildRedirect(0));
   }
 
@@ -745,19 +736,6 @@ async function postImportBroker(req, res) {
     : [];
   const userDoc = await User.findById(req.session.user.id);
   if (!userDoc) return res.redirect('/dashboard/sessions');
-
-  if (hasInvestorLink) {
-    const tail = (invLogin || invPass).slice(-3);
-    userDoc.brokerConnection = {
-      active: true,
-      platform: invPlatform || 'Read-Only Broker API Key',
-      server: invServer || 'Read-Only API Sync',
-      maskedAccount: `****${tail}`,
-      credentialHash: crypto.createHash('sha256').update(`${invServer}:${invLogin}:${invPass}`).digest('hex'),
-      connectedAt: new Date(),
-      lastSkimmedAt: new Date()
-    };
-  }
 
   const existing = Array.isArray(userDoc.brokerTrades) ? userDoc.brokerTrades : [];
   const existingHashes = new Set(existing.map(t => t && t.tradeHash).filter(Boolean));
@@ -772,19 +750,18 @@ async function postImportBroker(req, res) {
   userDoc.brokerTrades = existing.slice(-500);
   await userDoc.save();
 
-  // Retroactively match and verify any existing LIVE sessions for this trader (strictly 1-to-1 per tradeHash)
-  let verifiedSessions = 0;
+  // Provisional matching for existing LIVE sessions.
   const claimedHashes = await getClaimedTradeHashes(userDoc._id);
   const liveSessions = await Journal.find({ userId: userDoc._id, sessionType: 'LIVE' }).sort({ createdAt: 1 });
   for (const s of liveSessions) {
-    if (s.brokerVerification && s.brokerVerification.status === 'VERIFIED' && s.brokerVerification.tradeHash) {
+    if (s.brokerVerification && s.brokerVerification.status === 'REPORT_MATCHED' && s.brokerVerification.tradeHash) {
       claimedHashes.add(s.brokerVerification.tradeHash);
       continue;
     }
     const m = brokerVerify.matchSessionWithBrokerHistory(s, userDoc.brokerTrades, userDoc.brokerConnection, claimedHashes);
-    if (m.verified && (!s.brokerVerification || s.brokerVerification.status !== 'VERIFIED')) {
+    if (m.matched && (!s.brokerVerification || s.brokerVerification.status !== 'REPORT_MATCHED')) {
       s.brokerVerification = {
-        status: 'VERIFIED',
+        status: 'REPORT_MATCHED',
         tradeHash: m.matchedTrade.tradeHash,
         matchedInstrument: m.matchedTrade.instrument,
         matchedDirection: m.matchedTrade.direction,
@@ -795,12 +772,11 @@ async function postImportBroker(req, res) {
         verifiedAt: new Date()
       };
       if (m.matchedTrade.tradeHash) claimedHashes.add(m.matchedTrade.tradeHash);
-      verifiedSessions++;
       await s.save().catch(() => {});
     }
   }
 
-  return res.redirect(buildRedirect(added || parsed.length || verifiedSessions, hasInvestorLink));
+  return res.redirect(buildRedirect(added));
 }
 
 // ── CHART SCREENSHOT ("THE CHART — AS RECORDED") ─────────────────

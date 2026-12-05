@@ -236,26 +236,26 @@ function prepareConverse({ user, system, sessions, threadMessages, userMessage, 
 
 // ── Conversation entry point ─────────────────────────────────────
 
-async function converse({ user, system, sessions, threadMessages = [], userMessage, imageDataUrl, mode, mindState }) {
+async function converse({ user, system, sessions, threadMessages = [], userMessage, imageDataUrl, mode, mindState, goals, memories }) {
   // Crisis lane — identical care on every coach surface.
   if (CRISIS_RE.test(userMessage || '')) {
     return { reply: CRISIS_RESPONSE };
   }
 
-  const prepared = prepareConverse({ user, system, sessions, threadMessages, userMessage, imageDataUrl, mode, mindState });
+  const prepared = prepareConverse({ user, system, sessions, threadMessages, userMessage, imageDataUrl, mode, mindState, goals, memories });
   if (llm.available() && prepared) {
     try {
       const raw = await llm.callLLM(prepared.systemPrompt, prepared.content, { maxTokens: 700, user });
       // Asterisks never ship (owner directive 20 Oct 2026).
       return { reply: cleanText(raw) };
     } catch (err) {
-      console.error('tradeCoach API error:', err.message);
+      console.error('tradeCoach: all configured AI providers failed.');
       // fall through to deterministic
     }
   }
 
   return {
-    reply: buildFallback({ userMessage, system, sessions, imageAttached: !!imageDataUrl, lang: i18n.normalize(user && user.preferredLang) })
+    reply: unavailableReply(!!imageDataUrl)
   };
 }
 
@@ -263,6 +263,11 @@ async function converse({ user, system, sessions, threadMessages = [], userMessa
  * Streaming variant of converse - yields reply text chunks. Crisis lane and
  * no-key fallback yield in a single chunk.
  */
+function unavailableReply(imageAttached) {
+  return 'KAIZEN could not reach an AI provider, so a personalized response is unavailable right now. Please try again later.' +
+    (imageAttached ? ' The image has not been reviewed.' : '');
+}
+
 async function* streamConverse(args) {
   if (CRISIS_RE.test(args.userMessage || '')) {
     yield CRISIS_RESPONSE;
@@ -270,14 +275,22 @@ async function* streamConverse(args) {
   }
   const prepared = prepareConverse(args);
   if (llm.available() && prepared) {
-    yield* llm.streamLLM(prepared.systemPrompt, prepared.content, { maxTokens: 700, user: args.user });
-    return;
+    let emitted = false;
+    try {
+      for await (const chunk of llm.streamLLM(prepared.systemPrompt, prepared.content, {
+        maxTokens: 700, user: args.user, requireComplete: true,
+        onReset: typeof args.onReset === 'function' ? info => { emitted = false; args.onReset(info); } : undefined
+      })) {
+        emitted = true;
+        yield chunk;
+      }
+      return;
+    } catch (err) {
+      console.error('tradeCoach: all configured AI providers failed.');
+      if (emitted) throw err; // no reset consumer; do not append an outage message to partial text
+    }
   }
-  yield buildFallback({
-    userMessage: args.userMessage, system: args.system,
-    sessions: args.sessions, imageAttached: !!args.imageDataUrl,
-    lang: i18n.normalize(args.user && args.user.preferredLang)
-  });
+  yield unavailableReply(!!args.imageDataUrl);
 }
 
 

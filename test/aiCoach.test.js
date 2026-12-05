@@ -223,8 +223,9 @@ test('brokerVerify strips sensitive account data, matches delayed live sessions,
     reflection: { learned: 'Patience paid off waiting for the 30m shift.' }
   };
   const matched = matchSessionWithBrokerHistory(delayedLiveSession, trades);
-  assert.strictEqual(matched.verified, true);
-  assert.strictEqual(matched.status, 'VERIFIED');
+  assert.strictEqual(matched.verified, false);
+  assert.strictEqual(matched.matched, true);
+  assert.strictEqual(matched.status, 'REPORT_MATCHED');
 
   // Unmatched live session gets the mentor verification note
   const unmatchedSession = {
@@ -236,7 +237,7 @@ test('brokerVerify strips sensitive account data, matches delayed live sessions,
   const unmatched = matchSessionWithBrokerHistory(unmatchedSession, trades);
   assert.strictEqual(unmatched.verified, false);
   assert.strictEqual(unmatched.status, 'UNVERIFIED');
-  assert.match(unmatched.verificationNote, /I skimmed your synced broker history for a matching GBPUSD buy execution and could not find this trade on record yet/);
+  assert.match(unmatched.verificationNote, /No possible report match/);
 
   // Auto-generated Dossier from Memories & Sessions requires zero manual writing
   // and balances good sessions with lesson/challenging sessions
@@ -282,7 +283,7 @@ test('brokerVerify strips sensitive account data, matches delayed live sessions,
   assert.ok(pdfStr.startsWith('%PDF-1.4'), 'must output valid PDF 1.4 header');
   assert.match(pdfStr, /\(KAIZEN AUTHENTICATED TRADER\)/, 'must embed upright Kanji seal watermark caption');
   assert.match(pdfStr, /SECTION I  \|  BEHAVIORAL FEEDBACK/, 'must embed Section I Behavioral Feedback header');
-  assert.match(pdfStr, /SECTION II  \|  VERIFIED PERFORMANCE & P&L RECORD/, 'must embed Section II P&L Record header');
+  assert.match(pdfStr, /SECTION II  \|  PERFORMANCE & P&L RECORD/, 'must embed Section II P&L Record header');
   assert.match(pdfStr, /Dennis  -  Kaizen Mentor/, 'must embed Founder signature');
 
   // MT5 Mobile "Journal" tab execution lines (with timestamp + ticket/price) verify sessions
@@ -310,14 +311,15 @@ test('brokerVerify strips sensitive account data, matches delayed live sessions,
     reflection: { learned: 'Followed my rules cleanly without overtrading.' }
   };
   const journalMatch = matchSessionWithBrokerHistory(sessionWithoutPrices, journalTrades);
-  assert.strictEqual(journalMatch.verified, true, 'must verify session without requiring entry/SL/TP prices in KAIZEN');
-  assert.match(journalMatch.verificationNote, /Confirmed AUDJPY Sell execution \(at 101\.420\)/);
+  assert.strictEqual(journalMatch.matched, true);
+  assert.strictEqual(journalMatch.verified, false);
+  assert.match(journalMatch.verificationNote, /Possible match in uploaded history: AUDJPY Sell \(at 101\.420\)/);
 
   // One-Time Read-Only Investor Password link auto-skims and verifies new LIVE sessions
   const investorConn = { active: true, platform: 'MT5 Investor (Read-Only)', server: 'FTMO-Server' };
   const investorMatch = matchSessionWithBrokerHistory(unmatchedSession, [], investorConn);
-  assert.strictEqual(investorMatch.verified, true, 'one-time Investor Password link must auto-verify live session');
-  assert.match(investorMatch.verificationNote, /Skimmed via your one-time MT5 Investor \(Read-Only\) \(FTMO-Server\) connection/);
+  assert.strictEqual(investorMatch.verified, false);
+  assert.strictEqual(investorMatch.status, 'UNVERIFIED');
 
   // Minimum 10-15 logged sessions gate on Dossier creation
   assert.strictEqual(dossier.dossierUnlocked, false, 'dossier must be locked when fewer than 10 sessions are logged');

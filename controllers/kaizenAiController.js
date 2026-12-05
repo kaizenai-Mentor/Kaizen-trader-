@@ -191,10 +191,11 @@ async function postAsk(req, res) {
       try {
         for await (const chunk of tradeCoach.streamConverse({
           user: ctx.user, system: ctx.system, sessions: ctx.sessions,
-          mindState: ctx.mindState, goals: ctx.goals,
+          mindState: ctx.mindState, goals: ctx.goals, memories: ctx.memories,
           threadMessages: thread.messages.slice(0, -1),
           userMessage: mode === 'quiz' ? 'Quiz me on my rules.' : message,
-          imageDataUrl, mode
+          imageDataUrl, mode,
+          onReset: ({ retrying }) => { full = ''; emitted = false; send({ type: 'reset', retrying }); }
         })) {
           const safeChunk = String(chunk || '').replace(/[*✳✱✢✦＊`]/g, '');
           full += safeChunk;
@@ -222,7 +223,7 @@ async function postAsk(req, res) {
 
     const { reply } = await tradeCoach.converse({
       user: ctx.user, system: ctx.system, sessions: ctx.sessions,
-      mindState: ctx.mindState, goals: ctx.goals,
+      mindState: ctx.mindState, goals: ctx.goals, memories: ctx.memories,
       threadMessages: thread.messages.slice(0, -1),
       userMessage: mode === 'quiz' ? 'Quiz me on my rules.' : message,
       imageDataUrl, mode
