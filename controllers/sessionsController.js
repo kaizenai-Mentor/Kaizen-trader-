@@ -714,7 +714,14 @@ async function postImportBroker(req, res) {
     return res.status(400).send('Read-only broker connections are not available yet. Do not submit credentials.');
   }
   const brokerVerify = require('../services/brokerVerify');
-  const rawFile = (req.file && req.file.buffer) ? req.file.buffer.toString('utf8') : '';
+  let rawFile = '';
+  if (req.file) {
+    try {
+      rawFile = require('../services/brokerReportText').decodeBrokerReport(req.file.buffer);
+    } catch (_) {
+      return res.status(400).send('This report is empty or its text encoding is not supported. Please select a non-empty HTML or CSV report and try again.');
+    }
+  }
   const rawBody = String(req.body.brokerText || '').trim();
 
   const content = [rawFile, rawBody].filter(Boolean).join('\n');

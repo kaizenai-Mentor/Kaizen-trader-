@@ -66,3 +66,46 @@ test('sessions list shows possible report data but not a legacy verification bad
   assert.match(html, /This is not broker verification/);
   assert.doesNotMatch(html, /Possible report match: GBPUSD/);
 });
+
+test('mobile and desktop text exports decode UTF-8 and UTF-16 without exposing binary data', () => {
+  const { decodeBrokerReport } = require('../services/brokerReportText');
+  const utf16 = Buffer.from(report, 'utf16le');
+  const be = Buffer.from(utf16);
+  be.swap16();
+  for (const buf of [Buffer.from(report), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(report)]),
+    Buffer.concat([Buffer.from([0xff, 0xfe]), utf16]), utf16,
+    Buffer.concat([Buffer.from([0xfe, 0xff]), be]), be]) {
+    assert.equal(decodeBrokerReport(buf), report);
+    assert.equal(parseBrokerStatement(decodeBrokerReport(buf)).length, 1);
+  }
+  assert.throws(() => decodeBrokerReport(Buffer.alloc(0)), /empty/);
+  assert.throws(() => decodeBrokerReport(Buffer.from([0, 1, 2, 3, 0, 4])), /invalid|unsupported/);
+});
+
+test('empty report receives a clear error before accessing a database', async () => {
+  const req = { body: {}, file: { buffer: Buffer.alloc(0) } };
+  const res = { status(code) { this.code = code; return this; }, send(body) { this.body = body; return this; } };
+  await controller.postImportBroker(req, res);
+  assert.equal(res.code, 400); assert.match(res.body, /empty/);
+});
+
+test('multipart report upload works with Android and desktop style UTF-16 text', async t => {
+  const express = require('express'); const multer = require('multer');
+  const User = require('../models/User'); const Journal = require('../models/Journal');
+  const oldUser = User.findById, oldFind = Journal.find;
+  const user = { _id: 'fictional', brokerTrades: [], async save() {} };
+  User.findById = async () => user;
+  Journal.find = () => ({ sort: async () => [] });
+  const app = express();
+  app.post('/import', multer({ storage: multer.memoryStorage() }).single('brokerFile'), (req, res) => {
+    req.session = { user: { id: 'fictional' } };
+    return controller.postImportBroker(req, res).catch(err => { res.status(500).send(err.message); });
+  });
+  const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  t.after(() => { server.close(); User.findById = oldUser; Journal.find = oldFind; });
+  const bytes = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(report, 'utf16le')]);
+  const body = new FormData(); body.append('brokerFile', new Blob([bytes], { type: 'text/html' }), 'Report.html');
+  const res = await fetch('http://127.0.0.1:' + server.address().port + '/import', { method: 'POST', body, redirect: 'manual' });
+  assert.equal(res.status, 302); assert.match(res.headers.get('location'), /imported=1/);
+  assert.equal(user.brokerTrades.length, 1); assert.equal(user.brokerTrades[0].instrument, 'AUDJPY');
+});

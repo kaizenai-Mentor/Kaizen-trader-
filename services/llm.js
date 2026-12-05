@@ -49,7 +49,7 @@ const PROVIDERS = [
     baseUrlEnv: 'GEMINI_BASE_URL',
     defaultBase: 'https://generativelanguage.googleapis.com',
     modelEnv: 'GEMINI_MODEL',
-    defaultModel: 'gemini-2.5-flash'
+    defaultModel: 'gemini-3.1-flash-lite'
   },
   {
     name: 'openrouter',
@@ -57,7 +57,7 @@ const PROVIDERS = [
     baseUrlEnv: 'OPENROUTER_BASE_URL',
     defaultBase: 'https://openrouter.ai',
     modelEnv: 'OPENROUTER_MODEL',
-    defaultModel: 'google/gemini-3.1-flash-lite-preview'
+    defaultModel: 'google/gemini-3.1-flash-lite'
   }
 ];
 
