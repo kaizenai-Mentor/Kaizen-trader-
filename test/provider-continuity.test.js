@@ -202,3 +202,26 @@ test('chat retries after a partial stream and discards that attempt', async t =>
   for await (const chunk of tc.streamConverse({ user: {}, system: {}, sessions: [], userMessage: 'test', onReset: () => { resets++; visible = ''; } })) visible += chunk;
   assert.equal(resets, 1); assert.equal(visible, 'new text');
 });
+
+test('a provider that only sends keepalives times out before its first text and retries the next', async t => {
+  const a = await server((req, res) => {
+    req.resume(); req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write(': keepalive\n\n');
+      const timer = setInterval(() => res.write(': ping\n\n'), 10);
+      res.on('close', () => clearInterval(timer));
+    });
+  });
+  const g = await server((req, res) => {
+    req.resume(); req.on('end', () => {
+      res.end('data: {"candidates":[{"content":{"parts":[{"text":"Backup ready"}]},"finishReason":"STOP"}]}\n\n');
+    });
+  });
+  t.after(() => { a.s.close(); g.s.close(); });
+  process.env.ANTHROPIC_API_KEY = 'test'; process.env.ANTHROPIC_BASE_URL = a.url;
+  process.env.GEMINI_API_KEY = 'test'; process.env.GEMINI_BASE_URL = g.url;
+  delete process.env.OPENROUTER_API_KEY;
+  let result = '';
+  for await (const chunk of llm.streamLLM('test', 'fictional', { firstTokenMs: 80, requireComplete: true })) result += chunk;
+  assert.equal(result, 'Backup ready');
+});

@@ -137,6 +137,12 @@ async function postAsk(req, res) {
       hasImage: !!imageDataUrl, createdAt: new Date()
     });
 
+    // Save the trader's message before context loading or provider requests,
+    // so an outage does not silently discard it.
+    thread.messageCount = thread.messages.length;
+    thread.lastMessageAt = new Date();
+    await thread.save();
+
     const ctx = await loadContext(userId);
     if (!ctx) return res.status(401).json({ error: 'Not logged in.' });
 

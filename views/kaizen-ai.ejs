@@ -85,6 +85,12 @@
       <p class="k-voice-privacy">Your browser may send audio to its speech service. Review the text before sending.</p>
       <p class="k-voice-privacy">AI providers receive your message and attached image. Text filtering can miss sensitive details, and images are not filtered. <a href="/privacy#p4">Privacy</a></p>
       <div class="k-attachmeta" id="attach-meta" hidden></div>
+      <div class="k-chatlog" id="chatlog" aria-live="polite">
+        <div class="k-typing" id="typing" hidden>
+          <span class="k-kanji k-kanji--sm">改</span>
+          <div class="k-msg-text k-typingdots"><span></span><span></span><span></span></div>
+        </div>
+      </div>
     </section>
 
     <!-- Card 4: Past conversations -->
@@ -172,7 +178,7 @@
   <% } %>
 
   <%- include('partials/footer') %>
-  <script src="/js/voice-input.js?v=3"></script>
+  <script src="/js/voice-input.js?v=4"></script>
   <script src="/js/chat-image-attachment.js?v=1"></script>
   <script>
     (function () {
@@ -248,11 +254,11 @@
       function send(payload) {
         busy = true;
         sendBtn.disabled = true;
-        if (threadId && payload.message) addMsg('user', payload.message, !!payload.image);
-        if (!payload.message && payload.image && threadId) addMsg('user', '(chart attached)', true);
+        if (payload.message) addMsg('user', payload.message, !!payload.image);
+        if (!payload.message && payload.image) addMsg('user', '(chart attached)', true);
         input.value = '';
         attachment.clear();
-        if (typing) typing.hidden = false;
+        if (typing) { typing.hidden = false; if (log) log.appendChild(typing); }
         scrollBottom();
 
         function finish() {
@@ -262,9 +268,8 @@
           input.focus();
         }
 
-        // Live streaming (thread view). The first message still lands via
-        // redirect into its own thread page.
-        if (threadId && window.kaizenStream) {
+        // Stream both new and existing conversations; metadata supplies the new thread ID.
+        if (window.kaizenStream) {
           var live = addMsg('kaizen', '');
           var streamBuf = '';
           var visible = '';
@@ -284,6 +289,12 @@
             setTimeout(eraseFailed, 16);
           }
           window.kaizenStream('/kaizen-ai/ask', Object.assign({ threadId: threadId, stream: 1 }, payload), {
+            onMeta: function (ev) {
+              if (!threadId && ev && ev.threadId) {
+                threadId = ev.threadId;
+                try { window.history.replaceState({}, '', '/kaizen-ai/t/' + encodeURIComponent(threadId)); } catch (_) {}
+              }
+            },
             onDelta: function (t) {
               if (typing) typing.hidden = true;
               streamBuf += t;
@@ -306,18 +317,24 @@
               if (typing) typing.hidden = true;
               if (live && !live.textContent) {
                 renderCoachParas(live, msg || 'KAIZEN could not respond. Try again in a moment.');
+              } else {
+                addMsg('kaizen', msg || 'The response was interrupted. Check the conversation before retrying.');
               }
               finish();
             },
             onJson: function (data) {
               if (typing) typing.hidden = true;
-              if (data && data.error) addMsg('kaizen', data.error);
-              else if (data && data.reply) addMsg('kaizen', data.reply);
+              if (data && data.error && live) renderCoachParas(live, data.error);
+              else if (data && data.reply && live) renderCoachParas(live, data.reply);
+              if (data && data.threadId && !threadId) {
+                threadId = data.threadId;
+                try { window.history.replaceState({}, '', '/kaizen-ai/t/' + encodeURIComponent(threadId)); } catch (_) {}
+              }
               finish();
             }
           }).catch(function () {
             if (typing) typing.hidden = true;
-            addMsg('kaizen', 'Connection dropped. Your message was sent — refresh in a moment.');
+            addMsg('kaizen', 'Connection dropped. Your message may have been saved. Check your conversations before retrying.');
             finish();
           });
           return;
@@ -335,7 +352,7 @@
             addMsg('kaizen', data.reply);
           })
           .catch(function () {
-            addMsg('kaizen', 'Connection dropped. Your message was sent — refresh in a moment.');
+            addMsg('kaizen', 'Connection dropped. Your message may have been saved. Check your conversations before retrying.');
           })
           .finally(finish);
       }

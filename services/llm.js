@@ -171,7 +171,7 @@ function openrouterPayload(system, norm, maxTokens, stream) {
 
 // ── HTTP plumbing (https only; no new dependencies) ────────────────
 
-function postJSON(url, headers, payload, { onData, timeoutMs } = {}) {
+function postJSON(url, headers, payload, { onData, timeoutMs, firstTokenMs } = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const lib = u.protocol === 'http:' ? require('http') : https;
@@ -184,18 +184,21 @@ function postJSON(url, headers, payload, { onData, timeoutMs } = {}) {
         'Content-Length': Buffer.byteLength(payload)
       })
     };
+    let firstTimer = null;
+    function clearFirstTimer() { if (firstTimer) clearTimeout(firstTimer); firstTimer = null; }
     const req = lib.request(opts, (res) => {
       res.setEncoding('utf8');
       let data = '';
       res.on('data', (chunk) => {
         const s = chunk.toString();
         data += s;
-        if (onData) onData(s);
+        if (onData && onData(s) === true) clearFirstTimer();
       });
-      res.on('end', () => resolve({ status: res.statusCode, body: data }));
-      res.on('error', reject);
+      res.on('end', () => { clearFirstTimer(); resolve({ status: res.statusCode, body: data }); });
+      res.on('error', err => { clearFirstTimer(); reject(err); });
     });
-    req.on('error', reject);
+    req.on('error', err => { clearFirstTimer(); reject(err); });
+    if (firstTokenMs > 0) firstTimer = setTimeout(() => req.destroy(new Error('LLM first response timeout')), firstTokenMs);
     req.setTimeout(timeoutMs || 45000, () => {
       req.destroy();
       reject(new Error('LLM request timeout'));
@@ -269,8 +272,9 @@ function makeQueue() {
   };
 }
 
-function streamAnthropic(p, system, content, maxTokens, requireComplete) {
+function streamAnthropic(p, system, content, maxTokens, requireComplete, firstTokenMs) {
   const q = makeQueue();
+  let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
   const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, true));
@@ -281,7 +285,7 @@ function streamAnthropic(p, system, content, maxTokens, requireComplete) {
       const evt = JSON.parse(data);
       if (evt.type === 'message_stop') complete = true;
       if (evt.type === 'content_block_delta' && evt.delta && typeof evt.delta.text === 'string') {
-        q.push(evt.delta.text);
+        if (evt.delta.text) { gotText = true; q.push(evt.delta.text); }
       } else if (evt.type === 'error') {
         q.fail(new Error('Anthropic stream error: ' + JSON.stringify(evt.error || {}).slice(0, 200)));
       }
@@ -291,7 +295,7 @@ function streamAnthropic(p, system, content, maxTokens, requireComplete) {
     baseUrlFor(p) + '/v1/messages',
     { 'x-api-key': process.env[p.keyEnv], 'anthropic-version': '2023-06-01' },
     JSON.stringify(payload),
-    { timeoutMs: 120000, onData: parser }
+    { timeoutMs: 120000, firstTokenMs, onData: chunk => { parser(chunk); return gotText; } }
   ).then((res) => {
     if (res.status !== 200) {
       q.fail(new Error('Anthropic HTTP ' + res.status + ': ' + res.body.slice(0, 300)));
@@ -304,8 +308,9 @@ function streamAnthropic(p, system, content, maxTokens, requireComplete) {
   return q.drain();
 }
 
-function streamGemini(p, system, content, maxTokens, requireComplete) {
+function streamGemini(p, system, content, maxTokens, requireComplete, firstTokenMs) {
   const q = makeQueue();
+  let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
   const payload = geminiPayload(system, norm, maxTokens);
@@ -322,7 +327,7 @@ function streamGemini(p, system, content, maxTokens, requireComplete) {
       const parts = candidate && candidate.content && candidate.content.parts;
       if (parts) {
         const text = parts.map(x => x.text || '').join('');
-        if (text) q.push(text);
+        if (text) { gotText = true; q.push(text); }
       }
       if (evt.error) {
         q.fail(new Error('Gemini stream error: ' + JSON.stringify(evt.error).slice(0, 200)));
@@ -333,7 +338,7 @@ function streamGemini(p, system, content, maxTokens, requireComplete) {
     baseUrlFor(p) + '/v1beta/models/' + model + ':streamGenerateContent?alt=sse',
     { 'x-goog-api-key': process.env[p.keyEnv] },
     payload,
-    { timeoutMs: 120000, onData: parser }
+    { timeoutMs: 120000, firstTokenMs, onData: chunk => { parser(chunk); return gotText; } }
   ).then((res) => {
     if (res.status !== 200) {
       q.fail(new Error('Gemini HTTP ' + res.status + ': ' + res.body.slice(0, 300)));
@@ -346,8 +351,9 @@ function streamGemini(p, system, content, maxTokens, requireComplete) {
   return q.drain();
 }
 
-function streamOpenRouter(p, system, content, maxTokens, requireComplete) {
+function streamOpenRouter(p, system, content, maxTokens, requireComplete, firstTokenMs) {
   const q = makeQueue();
+  let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
   const payload = JSON.parse(openrouterPayload(system, norm, maxTokens, true));
@@ -358,7 +364,7 @@ function streamOpenRouter(p, system, content, maxTokens, requireComplete) {
       const evt = JSON.parse(data);
       if (evt.error) q.fail(new Error('OpenRouter stream error'));
       const delta = evt.choices && evt.choices[0] && evt.choices[0].delta;
-      if (delta && typeof delta.content === 'string' && delta.content) q.push(delta.content);
+      if (delta && typeof delta.content === 'string' && delta.content) { gotText = true; q.push(delta.content); }
     } catch (e) { /* ignore partials */ }
   });
   postJSON(
@@ -369,7 +375,7 @@ function streamOpenRouter(p, system, content, maxTokens, requireComplete) {
       'X-Title': 'KAIZEN'
     },
     JSON.stringify(payload),
-    { timeoutMs: 120000, onData: parser }
+    { timeoutMs: 120000, firstTokenMs, onData: chunk => { parser(chunk); return gotText; } }
   ).then((res) => {
     if (res.status !== 200) {
       q.fail(new Error('OpenRouter HTTP ' + res.status + ': ' + res.body.slice(0, 300)));
@@ -458,9 +464,9 @@ async function* streamLLM(system, content, opts = {}) {
     let received = false;
     const restorer = request.privacy.createRestorer();
     try {
-      const gen = p.name === 'anthropic' ? streamAnthropic(p, system, content, opts.maxTokens, opts.requireComplete)
-        : p.name === 'gemini' ? streamGemini(p, system, content, opts.maxTokens, opts.requireComplete)
-        : streamOpenRouter(p, system, content, opts.maxTokens, opts.requireComplete);
+      const gen = p.name === 'anthropic' ? streamAnthropic(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs)
+        : p.name === 'gemini' ? streamGemini(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs)
+        : streamOpenRouter(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs);
       for await (const chunk of gen) {
         received = true;
         const restored = restorer.push(chunk);
