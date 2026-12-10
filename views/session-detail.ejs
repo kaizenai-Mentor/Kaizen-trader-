@@ -46,6 +46,11 @@
           <span style="font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);"><%= session.asset %><% if (session.plan && session.plan.setup && session.plan.setup !== session.asset) { %> · <%= session.plan.setup %><% } %></span>
         </div>
 
+        <% if (rev && /^AI review is temporarily unavailable\. This is a limited automated response\./.test(String(session.aiAnalysis || '').trim())) { %>
+          <p role="status" style="color:var(--text-primary);border-left:3px solid var(--gold);padding:10px 12px;margin:0 0 16px;line-height:1.5;">
+            AI review was unavailable. The feedback below is a limited automated response, not a provider-generated review.
+          </p>
+        <% } %>
         <% if (rev) { %>
           <div class="k-review-stack">
             <!-- 1. Session Summary -->
