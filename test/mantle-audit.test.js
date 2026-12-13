@@ -61,3 +61,17 @@ test('demo needs no secrets or network; CLI rejects invalid options safely', () 
   const bad = spawnSync(process.execPath, ['scripts/audit-mantle-records.js', '--from-block', '-1'], { encoding: 'utf8', env: {} });
   assert.equal(bad.status, 1); assert.match(bad.stderr, /non-negative/);
 });
+
+test('stage-specific errors reveal no URI, credentials, account or raw RPC response', async () => {
+  const { stageFailure, atStage, SafeStageError } = require('../scripts/audit-mantle-records');
+  const secret = 'mongodb+srv://fictional-user:private-password@example.invalid/db';
+  const auth = Object.assign(new Error('Authentication failed ' + secret), { code: 18 });
+  const denied = Object.assign(new Error('not authorized ' + secret), { code: 13 });
+  assert.match(stageFailure('database connection', auth), /authentication was rejected/i);
+  assert.match(stageFailure('database read', denied), /permission was denied/i);
+  for (const stage of ['database connection', 'database read', 'Mantle connection', 'Mantle scan']) {
+    const text = stageFailure(stage, new Error(secret));
+    assert.doesNotMatch(text, /fictional-user|private-password|example\.invalid/);
+    await assert.rejects(atStage(stage, () => { throw new Error(secret); }), e => e instanceof SafeStageError && !e.message.includes(secret));
+  }
+});

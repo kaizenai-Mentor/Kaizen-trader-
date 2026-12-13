@@ -41,7 +41,7 @@ unset MANTLE_AUDIT_MONGODB_URI MANTLE_AUDIT_DB MANTLE_CONTRACT_ADDRESS
 
 The hidden prompt does not display the URI; paste it directly rather than typing it as a shell command. The script next asks for the KAIZEN account email, uses it in an equality query to the chosen database, and does not print it. The audit environment variables are temporary for that Termux shell. If you cancel with Ctrl+C, run the `unset` line manually. Clipboard contents may remain in Android clipboard history; clear them using your phone's controls. When finished, remove/expire the temporary Atlas database user and IP access entry.
 
-If you explicitly use an alternate RPC, set `MANTLE_RPC_URL` in the same shell without putting API keys in shell history; the default is the public Mantle Sepolia RPC. Its network and availability must be verified. For this reason errors omit raw driver messages that could contain secrets. The tool fails closed on an RPC/DB error; it does not quietly treat an incomplete scan as an empty chain.
+If you explicitly use an alternate RPC, set `MANTLE_RPC_URL` in the same shell without putting API keys in shell history; the default is the public Mantle Sepolia RPC. Its network and availability must be verified. Progress messages identify database connection, database read, Mantle connection and event-scan stages. Fixed, sanitized error categories give possible next checks but do not establish the cause; raw driver messages are never printed because they can contain secrets. The tool fails closed on an RPC/DB error; it does not quietly treat an incomplete scan as an empty chain.
 
 ## What the results mean
 
