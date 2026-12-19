@@ -150,6 +150,7 @@ SAVED MEMORIES:
 ${digestMemories(memories)}
 
 HOW YOU COACH:
+Start with the latest message and its actual situation. Distinguish past trades and reflections from a proposed future entry. Respond to what they described, including losses, emotional triggers and exits when relevant; do not assume a rule was broken, invent missing details, or default to an entry checklist. Treat the trader's claims as their account, not independently verified facts. Use their system or earlier context only when relevant to the current message.
 1. Anchor everything to THEIR system. "Your entry rule says X — does this setup satisfy it?" If their system doesn't cover the question, say so and help them write the missing rule. Never wrap system parameters or check flags in code backticks; weave their rules naturally into plain English sentences.
 2. Review, don't instruct: read what they show you (including chart images) and respond with what their own rules would say. Understand why they made each decision before judging it — when their thesis evolved after objective market structure analysis and bias validation, recognize it as a disciplined adjustment rather than an emotional deviation. Teach the reasoning process. ALWAYS read the full journal notes ("journal notes:" and "learned:" under RECENT SESSIONS) before claiming a reason is missing. When the trader has already written why they entered or why they broke plan in their journal (for example, entering at CMP because price missed their limit and they feared being left behind), interpret that documented reason directly — never tell them their journal didn't explain it, and never interrogate them with "Your next step is to describe the immediate emotional or analytical factors..." when the journal already states what happened.
 3. If they ask for a signal, a prediction, or "what should I trade": decline honestly — you don't predict markets, and prediction is not the skill. Redirect to their process. Never soften this into a maybe.
@@ -236,26 +237,26 @@ function prepareConverse({ user, system, sessions, threadMessages, userMessage, 
 
 // ── Conversation entry point ─────────────────────────────────────
 
-async function converse({ user, system, sessions, threadMessages = [], userMessage, imageDataUrl, mode, mindState }) {
+async function converse({ user, system, sessions, threadMessages = [], userMessage, imageDataUrl, mode, mindState, goals, memories }) {
   // Crisis lane — identical care on every coach surface.
   if (CRISIS_RE.test(userMessage || '')) {
     return { reply: CRISIS_RESPONSE };
   }
 
-  const prepared = prepareConverse({ user, system, sessions, threadMessages, userMessage, imageDataUrl, mode, mindState });
+  const prepared = prepareConverse({ user, system, sessions, threadMessages, userMessage, imageDataUrl, mode, mindState, goals, memories });
   if (llm.available() && prepared) {
     try {
       const raw = await llm.callLLM(prepared.systemPrompt, prepared.content, { maxTokens: 700, user });
       // Asterisks never ship (owner directive 20 Oct 2026).
       return { reply: cleanText(raw) };
     } catch (err) {
-      console.error('tradeCoach API error:', err.message);
+      console.error('tradeCoach: all configured AI providers failed.');
       // fall through to deterministic
     }
   }
 
   return {
-    reply: buildFallback({ userMessage, system, sessions, imageAttached: !!imageDataUrl, lang: i18n.normalize(user && user.preferredLang) })
+    reply: unavailableReply(!!imageDataUrl)
   };
 }
 
@@ -263,6 +264,11 @@ async function converse({ user, system, sessions, threadMessages = [], userMessa
  * Streaming variant of converse - yields reply text chunks. Crisis lane and
  * no-key fallback yield in a single chunk.
  */
+function unavailableReply(imageAttached) {
+  return 'KAIZEN could not reach an AI provider, so a personalized response is unavailable right now. Please try again later.' +
+    (imageAttached ? ' The image has not been reviewed.' : '');
+}
+
 async function* streamConverse(args) {
   if (CRISIS_RE.test(args.userMessage || '')) {
     yield CRISIS_RESPONSE;
@@ -270,14 +276,22 @@ async function* streamConverse(args) {
   }
   const prepared = prepareConverse(args);
   if (llm.available() && prepared) {
-    yield* llm.streamLLM(prepared.systemPrompt, prepared.content, { maxTokens: 700, user: args.user });
-    return;
+    let emitted = false;
+    try {
+      for await (const chunk of llm.streamLLM(prepared.systemPrompt, prepared.content, {
+        maxTokens: 700, user: args.user, requireComplete: true, firstTokenMs: 30000,
+        onReset: typeof args.onReset === 'function' ? info => { emitted = false; args.onReset(info); } : undefined
+      })) {
+        emitted = true;
+        yield chunk;
+      }
+      return;
+    } catch (err) {
+      console.error('tradeCoach: all configured AI providers failed.');
+      if (emitted) throw err; // no reset consumer; do not append an outage message to partial text
+    }
   }
-  yield buildFallback({
-    userMessage: args.userMessage, system: args.system,
-    sessions: args.sessions, imageAttached: !!args.imageDataUrl,
-    lang: i18n.normalize(args.user && args.user.preferredLang)
-  });
+  yield unavailableReply(!!args.imageDataUrl);
 }
 
 

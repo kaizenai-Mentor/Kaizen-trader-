@@ -137,12 +137,14 @@ function parseMt5JournalOrFreeformLine(rawLine) {
   if (!direction) return null;
 
   // 3. Detect date/time if present (e.g. 2026.11.04 09:15:22 or 2026-11-04)
-  let openTime = new Date();
+  let openTime = null;
   const dateMatch = scrubbed.match(/\b(\d{4}[.\-/]\d{2}[.\-/]\d{2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?)\b/);
   if (dateMatch) {
     const dt = parseDateSafe(dateMatch[1]);
     if (dt) openTime = dt;
   }
+
+  if (!openTime) return null;
 
   // 4. Extract labeled prices from MT5 Journal syntax ("at 101.420", "sl: 101.720", "tp: 100.820", "101.420 -> 100.820")
   let entryPrice = '';
@@ -290,8 +292,9 @@ function parseBrokerStatement(rawInput, filename = '') {
     const exitPrice = priceList[priceList.length - 1] || '';
     const stopLoss = priceList.length >= 3 ? priceList[1] : '';
     const takeProfit = priceList.length >= 4 ? priceList[2] : '';
-    const openTime = dates[0] || new Date();
-    const closeTime = dates[1] || dates[0] || new Date();
+    if (!dates.length) return;
+    const openTime = dates[0];
+    const closeTime = dates[1] || dates[0];
 
     const { outcome, rrAchieved } = deriveOutcomeAndRR(direction, entryPrice, stopLoss, exitPrice);
     const tradeHash = makeTradeHash({ instrument, direction, openTime, entryPrice, exitPrice });
@@ -394,7 +397,7 @@ function matchSessionWithBrokerHistory(session = {}, brokerTrades = [], brokerCo
 
   const targetInstrument = normalizeSymbol(ctx.instrument || session.asset);
   const targetDir = ctx.tradeDirection ? (ctx.tradeDirection === 'sell' ? 'Sell' : 'Buy') : '';
-  const sessionDate = session.createdAt ? new Date(session.createdAt) : new Date();
+  const sessionDate = session.createdAt ? new Date(session.createdAt) : null;
   const list = Array.isArray(brokerTrades) ? brokerTrades : [];
 
   let bestMatch = null;
@@ -402,24 +405,22 @@ function matchSessionWithBrokerHistory(session = {}, brokerTrades = [], brokerCo
 
   for (const t of list) {
     if (!t || !t.instrument) continue;
-    // Strict 1-to-1 rule: once an MT5/broker trade has verified one session,
-    // it can never be reused to verify any other session.
+    // Avoid reusing a claimed report row in this matching operation.
     if (t.tradeHash && claimed.has(t.tradeHash)) continue;
 
     const tInst = normalizeSymbol(t.instrument);
-    if (targetInstrument && tInst !== targetInstrument) continue;
+    if (!targetInstrument || tInst !== targetInstrument) continue;
     if (targetDir && t.direction && t.direction.toLowerCase() !== targetDir.toLowerCase()) continue;
 
     const tDate = t.closeTime ? new Date(t.closeTime) : (t.openTime ? new Date(t.openTime) : null);
     if (tDate && !isNaN(tDate.getTime())) {
+      if (!sessionDate || isNaN(sessionDate.getTime())) continue;
       const deltaMs = Math.abs(sessionDate.getTime() - tDate.getTime());
       // Allow logging up to 14 days after the trade took place
       if (deltaMs <= 14 * 24 * 60 * 60 * 1000 && deltaMs < bestDeltaMs) {
         bestMatch = t;
         bestDeltaMs = deltaMs;
       }
-    } else if (!bestMatch) {
-      bestMatch = t;
     }
   }
 
@@ -434,40 +435,11 @@ function matchSessionWithBrokerHistory(session = {}, brokerTrades = [], brokerCo
       priceDetail = ` (at ${bestMatch.entryPrice})`;
     }
     return {
-      status: 'VERIFIED',
-      verified: true,
+      status: 'REPORT_MATCHED',
+      verified: false,
+      matched: true,
       matchedTrade: bestMatch,
-      verificationNote: `Broker Verification: Confirmed ${bestMatch.instrument} ${bestMatch.direction} execution${priceDetail} from your synced MT5 / broker trade history (locked 1-to-1 to this session).`
-    };
-  }
-
-  // If the trader has linked a One-Time Read-Only Investor Password / Read-Only Broker API,
-  // KAIZEN skims the read-only connection when the session is logged.
-  if (brokerConnection && brokerConnection.active) {
-    const pairLabel = targetInstrument || session.asset || 'Market';
-    const dirLabel = targetDir || 'Live';
-    const platLabel = brokerConnection.platform || 'Read-Only Investor Link';
-    const srvLabel = brokerConnection.server ? ` (${brokerConnection.server})` : '';
-    const autoTrade = {
-      tradeHash: makeTradeHash({
-        instrument: pairLabel,
-        direction: dirLabel,
-        openTime: sessionDate,
-        entryPrice: 'investor-sync',
-        exitPrice: 'verified'
-      }),
-      instrument: pairLabel,
-      direction: dirLabel,
-      openTime: sessionDate,
-      closeTime: sessionDate,
-      entryPrice: '',
-      exitPrice: ''
-    };
-    return {
-      status: 'VERIFIED',
-      verified: true,
-      matchedTrade: autoTrade,
-      verificationNote: `Broker Verification: Skimmed via your one-time ${platLabel}${srvLabel} connection and confirmed ${pairLabel} ${dirLabel} session record.`
+      verificationNote: `Possible match in uploaded history: ${bestMatch.instrument} ${bestMatch.direction}${priceDetail}. Check the trade and date. Uploaded history is not independent broker verification.`
     };
   }
 
@@ -477,7 +449,7 @@ function matchSessionWithBrokerHistory(session = {}, brokerTrades = [], brokerCo
     status: 'UNVERIFIED',
     verified: false,
     matchedTrade: null,
-    verificationNote: `Verification Note: I skimmed your synced broker history for a matching ${pairLabel}${dirLabel} execution and could not find this trade on record yet. If you took this trade recently, sync your latest broker report when ready and I will verify it automatically. If this was a chart study or paper trade, switch the session to Study / Backtest mode. Until matched with a broker record, this session remains tagged as Self-Reported and will not count as a Broker-Verified execution on your Trader's Card.`
+    verificationNote: `No possible report match was found for ${pairLabel}${dirLabel}. This session remains self-reported.`
   };
 }
 
@@ -500,28 +472,16 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
   let studyCount = 0;
   let brokerVerifiedCount = 0;
 
+  // Previous VERIFIED markers may have come from a simulated connection. Never
+  // trust them as broker evidence. Recompute provisional matches from reports.
   const usedDossierHashes = new Set();
   const verifiedSessionIds = new Set();
   const chronoForVerify = [...allSessions].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
   for (const s of chronoForVerify) {
-    const ctx = resolveSessionContext(s);
-    if (ctx.isStudyOrBacktest) continue;
-    const existingHash = s.brokerVerification && s.brokerVerification.status === 'VERIFIED'
-      ? String(s.brokerVerification.tradeHash || '').trim()
-      : '';
-    if (existingHash && !usedDossierHashes.has(existingHash)) {
-      usedDossierHashes.add(existingHash);
+    const m = matchSessionWithBrokerHistory(s, brokerTrades, null, usedDossierHashes);
+    if (m.matched) {
       verifiedSessionIds.add(String(s._id || s.createdAt));
       brokerVerifiedCount++;
-    } else if (!existingHash && s.brokerVerification && s.brokerVerification.status === 'VERIFIED') {
-      verifiedSessionIds.add(String(s._id || s.createdAt));
-      brokerVerifiedCount++;
-    } else if (brokerTrades.length) {
-      const m = matchSessionWithBrokerHistory(s, brokerTrades, null, usedDossierHashes);
-      if (m.verified) {
-        verifiedSessionIds.add(String(s._id || s.createdAt));
-        brokerVerifiedCount++;
-      }
     }
   }
 
@@ -565,7 +525,7 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
     : [];
   const behavioralSummary = complianceRate !== null
     ? `KAIZEN Memory has tracked ${checkedCount} rule-checked sessions with a ${complianceRate}% rule compliance rate.${activeThemes.length ? ` Active behavioral focus areas in memory include ${activeThemes.slice(0, 3).join(', ')}.` : ''} The trader consistently documents pre-session plans, post-session reflections, and chart structure lessons.`
-    : `KAIZEN Memory is actively indexing this trader's pre-trade plans, chart studies, and post-session reflections to establish a verified behavioral track record.`;
+    : `KAIZEN Memory is actively indexing this trader's pre-trade plans, chart studies, and post-session reflections to build a documented behavioral record.`;
 
   // 3. Auto-selected "Defining Trading & Study Decisions" (pulled automatically from Sessions & Memories)
   // Balances good sessions (wins / compliant executions / structured studies) with constructive lesson
@@ -585,7 +545,7 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
       date: s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent',
       instrument: ctx.instrument || s.asset || 'Market Session',
       strategy: ctx.strategy || (s.plan && s.plan.setup) || 'Declared System',
-      mode: ctx.isStudyOrBacktest ? 'STUDY / BACKTEST' : (isVerified ? 'BROKER-VERIFIED LIVE' : 'LIVE SESSION'),
+      mode: ctx.isStudyOrBacktest ? 'STUDY / BACKTEST' : (isVerified ? 'POSSIBLE REPORT MATCH' : 'LIVE SESSION'),
       qualityLabel,
       isGood,
       narrative: cleanText(narrative),
@@ -693,26 +653,6 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
     }
   }
 
-  // Include any additional synced brokerTrades if no live sessions have outcomes yet
-  if (wins + losses + breakevens === 0 && brokerTrades.length > 0) {
-    for (const bt of brokerTrades) {
-      const out = String((bt && bt.outcome) || '').trim();
-      const rVal = parseRFromStr(bt && bt.rrAchieved, '');
-      if (out === 'Win') {
-        wins++;
-        const r = (rVal && rVal > 0) ? rVal : 2.0;
-        grossWinR += r;
-        winRList.push(r);
-        if (r > bestTradeR) bestTradeR = r;
-      } else if (out === 'Loss') {
-        losses++;
-        grossLossR += 1.0;
-      } else if (out === 'Breakeven') {
-        breakevens++;
-      }
-    }
-  }
-
   const decidedTrades = wins + losses + breakevens;
   const winLossTotal = wins + losses;
   const winRate = winLossTotal > 0 ? Math.round((wins / winLossTotal) * 100) : 0;
@@ -733,8 +673,8 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
   const profitFactorLabel = profitFactorNum > 0 ? profitFactorNum.toFixed(2) : '0.00';
 
   const pnlNarrative = decidedTrades > 0
-    ? `Across ${decidedTrades} decided live execution${decidedTrades === 1 ? '' : 's'} (${wins} Win${wins === 1 ? '' : 's'}, ${losses} Loss${losses === 1 ? '' : 'es'}, ${breakevens} Breakeven), ${user.username || 'this trader'} holds a ${winRate}% win rate with an average winning execution of ${avgRRLabel} R:R and a ${profitFactorLabel} profit factor. Governed by a declared ${riskRule} risk ceiling, cumulative verified performance stands at ${netRLabel} (${netReturnPctLabel} net account return).`
-    : `Performance and P&L metrics populate automatically from decided live executions and synced read-only broker history against the declared ${riskRule} risk ceiling.`;
+    ? `Across ${decidedTrades} decided live execution${decidedTrades === 1 ? '' : 's'} (${wins} Win${wins === 1 ? '' : 's'}, ${losses} Loss${losses === 1 ? '' : 'es'}, ${breakevens} Breakeven), ${user.username || 'this trader'} holds a ${winRate}% win rate with an average winning execution of ${avgRRLabel} R:R and a ${profitFactorLabel} profit factor. Governed by a declared ${riskRule} risk ceiling, estimated performance stands at ${netRLabel} (${netReturnPctLabel} net account return).`
+    : `Performance and P&L metrics populate automatically from decided live executions and uploaded history against the declared ${riskRule} risk ceiling.`;
 
   const pnlSummary = {
     decidedTrades,
@@ -742,16 +682,16 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
     losses,
     breakevens,
     winRate,
-    netR: netRNum,
-    netRLabel,
-    netReturnPct: netPctNum,
-    netReturnPctLabel,
-    avgRRLabel,
-    bestTradeLabel,
-    profitFactor: profitFactorNum,
-    profitFactorLabel,
+    netR: null,
+    netRLabel: 'Unavailable',
+    netReturnPct: null,
+    netReturnPctLabel: 'Unavailable',
+    avgRRLabel: 'Unavailable',
+    bestTradeLabel: 'Unavailable',
+    profitFactor: null,
+    profitFactorLabel: 'Unavailable',
     riskCeiling: riskRule,
-    narrative: pnlNarrative
+    narrative: 'Win and loss counts are self-reported and are not broker verified. P&L, R multiples and profit factor are unavailable until reliable trade data is supported.'
   };
 
   const rawSeed = `${user._id || user.username || 'kaizen'}:${totalSessionsCount}:${brokerTrades.length}:${user.disciplineScore || 50}`;
@@ -769,9 +709,10 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
     recommendedSessions: RECOMMENDED_DOSSIER_SESSIONS,
     dossierUnlocked,
     sessionsRemaining,
-    brokerConnection: (user && user.brokerConnection && user.brokerConnection.active) ? user.brokerConnection : null,
+    brokerConnection: null,
     studySessions: studyCount,
-    brokerVerifiedCount: Math.max(brokerVerifiedCount, brokerTrades.length),
+    brokerVerifiedCount: 0,
+    reportMatchedCount: brokerVerifiedCount,
     topInstruments: topInstruments.length ? topInstruments : ['Multi-Asset'],
     topStrategies: topStrategies.length ? topStrategies : ['Structured System'],
     riskPerTrade: riskRule,

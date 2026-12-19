@@ -162,3 +162,66 @@ test('completion markers allow successful Claude and OpenRouter streams', async 
   for await (const chunk of llm.streamLLM('s', 'x', { requireComplete: true, onReset: () => assert.fail('unexpected reset') })) text += chunk;
   assert.equal(text, 'OpenRouter review');
 });
+
+test('chat discloses a complete provider outage in both response paths', async t => {
+  const tc = require('../services/tradeCoach');
+  const hits = [];
+  const fake = await server((req, res) => {
+    hits.push(req.url); req.resume(); req.on('end', () => { res.writeHead(404); res.end('not available'); });
+  });
+  t.after(() => fake.s.close());
+  for (const name of ['ANTHROPIC', 'GEMINI', 'OPENROUTER']) {
+    process.env[name + '_API_KEY'] = 'fictional';
+    process.env[name + '_BASE_URL'] = fake.url;
+  }
+  const args = { user: {}, system: { entryRules: 'A particular rule' }, sessions: [], userMessage: 'I lost and closed a winner early.' };
+  const reply = await tc.converse(args);
+  assert.match(reply.reply, /personalized response is unavailable/i);
+  assert.doesNotMatch(reply.reply, /mouse finger|every clause/);
+  let streamed = '';
+  for await (const chunk of tc.streamConverse(args)) streamed += chunk;
+  assert.match(streamed, /personalized response is unavailable/i);
+  assert.equal(hits.length, 6);
+});
+
+test('chat retries after a partial stream and discards that attempt', async t => {
+  const tc = require('../services/tradeCoach');
+  const a = await server((req, res) => { req.resume(); req.on('end', () => {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.end('data: {"type":"content_block_delta","delta":{"text":"old text"}}\n\n');
+  }); });
+  const g = await server((req, res) => { req.resume(); req.on('end', () => {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.end('data: {"candidates":[{"content":{"parts":[{"text":"new text"}]},"finishReason":"STOP"}]}\n\n');
+  }); });
+  t.after(() => { a.s.close(); g.s.close(); });
+  process.env.ANTHROPIC_API_KEY = 'fictional'; process.env.ANTHROPIC_BASE_URL = a.url;
+  process.env.GEMINI_API_KEY = 'fictional'; process.env.GEMINI_BASE_URL = g.url;
+  delete process.env.OPENROUTER_API_KEY;
+  let visible = '', resets = 0;
+  for await (const chunk of tc.streamConverse({ user: {}, system: {}, sessions: [], userMessage: 'test', onReset: () => { resets++; visible = ''; } })) visible += chunk;
+  assert.equal(resets, 1); assert.equal(visible, 'new text');
+});
+
+test('a provider that only sends keepalives times out before its first text and retries the next', async t => {
+  const a = await server((req, res) => {
+    req.resume(); req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write(': keepalive\n\n');
+      const timer = setInterval(() => res.write(': ping\n\n'), 10);
+      res.on('close', () => clearInterval(timer));
+    });
+  });
+  const g = await server((req, res) => {
+    req.resume(); req.on('end', () => {
+      res.end('data: {"candidates":[{"content":{"parts":[{"text":"Backup ready"}]},"finishReason":"STOP"}]}\n\n');
+    });
+  });
+  t.after(() => { a.s.close(); g.s.close(); });
+  process.env.ANTHROPIC_API_KEY = 'test'; process.env.ANTHROPIC_BASE_URL = a.url;
+  process.env.GEMINI_API_KEY = 'test'; process.env.GEMINI_BASE_URL = g.url;
+  delete process.env.OPENROUTER_API_KEY;
+  let result = '';
+  for await (const chunk of llm.streamLLM('test', 'fictional', { firstTokenMs: 80, requireComplete: true })) result += chunk;
+  assert.equal(result, 'Backup ready');
+});

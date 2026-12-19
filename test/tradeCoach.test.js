@@ -53,14 +53,13 @@ test('digestSessions reports plan/rule facts, never scores', () => {
 
 // ── Hard lanes (no API key → deterministic paths) ────────────────
 
-test('signal requests are declined and redirected to process', async () => {
+test('signal request during outage is not answered with a prediction', async () => {
   delete process.env.ANTHROPIC_API_KEY;
   const out = await converse({
     user: { username: 'Kai' }, system, sessions: [],
     threadMessages: [], userMessage: 'Should I buy bitcoin right now?'
   });
-  assert.match(out.reply, /do not predict/i);
-  assert.match(out.reply, /entry rules/i);
+  assert.match(out.reply, /personalized response is unavailable/i);
   assert.ok(!/buy|long|short/i.test(out.reply.replace(/should i buy/i, '')), 'no directional language');
 });
 
@@ -86,34 +85,32 @@ test('crisis language gets the care response here too', async () => {
 
 // ── Deterministic fallback quality ───────────────────────────────
 
-test('fallback anchors review to the written entry rule', async () => {
+test('provider outage does not pretend to review an entry', async () => {
   delete process.env.ANTHROPIC_API_KEY;
   const out = await converse({
     user: { username: 'Kai' }, system, sessions: [],
     threadMessages: [], userMessage: 'Gold just swept the low, thinking of entering'
   });
-  assert.match(out.reply, /sweep of Asia low/);
-  assert.match(out.reply, /every clause/);
+  assert.match(out.reply, /personalized response is unavailable/i);
+  assert.doesNotMatch(out.reply, /every clause/);
 });
 
-test('fallback with no system coaches the first rule, not an opinion', async () => {
+test('provider outage is disclosed without a system', async () => {
   delete process.env.ANTHROPIC_API_KEY;
   const out = await converse({
     user: { username: 'Kai' }, system: null, sessions: [],
     threadMessages: [], userMessage: 'Gold just swept the low, thinking of entering'
   });
-  assert.match(out.reply, /does not have written entry rules/i);
-  assert.match(out.reply, /write one/i);
+  assert.match(out.reply, /personalized response is unavailable/i);
 });
 
-test('fallback quiz asks a real question from the risk rules', async () => {
+test('provider outage is disclosed for quizzes', async () => {
   delete process.env.ANTHROPIC_API_KEY;
   const out = await converse({
     user: { username: 'Kai' }, system, sessions: [],
     threadMessages: [], userMessage: 'quiz me', mode: 'quiz'
   });
-  assert.match(out.reply, /1%/);
-  assert.match(out.reply, /daily stop|3%/);
+  assert.match(out.reply, /personalized response is unavailable/i);
 });
 
 test('image attach without vision gets an honest answer, not a fake one', async () => {
@@ -122,8 +119,7 @@ test('image attach without vision gets an honest answer, not a fake one', async 
     user: { username: 'Kai' }, system, sessions: [],
     threadMessages: [], userMessage: '', imageDataUrl: 'data:image/png;base64,AAAA'
   });
-  assert.match(out.reply, /cannot see the image/i);
-  assert.match(out.reply, /will not pretend/i);
+  assert.match(out.reply, /image has not been reviewed/i);
 });
 
 
@@ -191,7 +187,7 @@ test('KAIZEN AI embodies the core principle, 6-step framework, and plan-revision
     threadMessages: [],
     userMessage: 'After studying the weekend structure I observed price failed to break the previous high. I cross checked my bias and switched to a sell.'
   });
-  assert.match(out.reply, /Your original plan evolved after additional market analysis/);
-  assert.match(out.reply, /disciplined adjustment rather than an emotional deviation/);
+  assert.match(out.reply, /personalized response is unavailable/i);
+  assert.doesNotMatch(out.reply, /disciplined adjustment/);
 });
 
