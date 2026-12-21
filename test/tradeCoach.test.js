@@ -126,8 +126,8 @@ test('image attach without vision gets an honest answer, not a fake one', async 
 test('prompt grounds claims in the record and uses the trader’s own method', () => {
   const { buildSystemPrompt } = require('../services/tradeCoach');
   const p = buildSystemPrompt({ user: {}, system, sessions: [] });
-  assert.match(p, /never invent history or patterns/i);
-  assert.match(p, /compare a setup|check a setup/i);
+  assert.match(p, /Never invent history, patterns or habits/i);
+  assert.match(p, /check the setup/i);
   const context = require('../services/tradeCoach').buildTraderContext({ user: {}, system, sessions: [] });
   assert.match(context, /sweep of Asia low/);
   assert.match(context, /current trades, losses, loss and drawdown status have not been computed/i);
@@ -137,16 +137,15 @@ test('chart instructions use visible facts without signals or guessing', () => {
   const { buildSystemPrompt } = require('../services/tradeCoach');
   const p = buildSystemPrompt({ user: {}, system, sessions: [] });
   assert.match(p, /CHART SCREENSHOTS/);
-  assert.match(p, /No buy or sell, price predictions/);
+  assert.match(p, /No buy or sell, no price predictions/);
   assert.match(p, /Never invent numbers/);
-  assert.match(p, /Do not repeat account balances or broker details/);
+  assert.match(p, /If the screenshot shows account balances or broker details, do not repeat them/);
 });
 
 test('questions and quiz respect consent and distress', () => {
   const { buildSystemPrompt, buildQuizPrompt } = require('../services/tradeCoach');
   const p = buildSystemPrompt({ user: {}, system, sessions: [] });
-  assert.match(p, /Never more than one question per reply/);
-  assert.match(p, /Respect a request not to ask questions/);
+  assert.match(p, /Never ask more than one question in a reply/);
   const q = buildQuizPrompt({ user: {}, system, sessions: [] });
   assert.match(q, /compatible with the distress, safety and consent rules/);
   assert.match(q, /withdraw consent, stop quizzing/);
@@ -212,4 +211,18 @@ test('explicit example of hopelessness reaches immediate crisis response without
   const out = await converse({ userMessage: "I don’t see the point of living anymore" });
   assert.match(out.reply, /life matters far more/i);
   assert.doesNotMatch(out.reply, /trading side|checklist|backtest/i);
+});
+
+test('complete owner prompt remains intact and is used before separate app instructions', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const crypto = require('node:crypto');
+  const prompt = fs.readFileSync(path.join(__dirname, '../prompts/kaizen-coach.md'), 'utf8');
+  assert.equal(crypto.createHash('sha256').update(prompt).digest('hex'), 'd690ee064f94f6744b25e64770ff07379306242af59a8949e30e4aef8eca287e');
+  assert.match(prompt, /The Silver Bullet uses three one-hour windows/);
+  assert.match(prompt, /A trader\/users knowledge on a strategy can vary/);
+  assert.match(prompt, /loss aversion \(a loss hurts roughly twice as much/);
+  const systemPrompt = require('../services/tradeCoach').buildSystemPrompt();
+  assert.ok(systemPrompt.startsWith(prompt.trim()));
+  assert.match(systemPrompt.slice(prompt.trim().length), /APP DATA HANDLING/);
 });

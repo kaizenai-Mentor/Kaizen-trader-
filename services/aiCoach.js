@@ -682,8 +682,13 @@ function buildWeeklyLetterPrompt() {
 
 function buildWeeklyLetterContent({ user, system, weekSessions, movement, mindState, previousNote }) {
   const { buildTraderContext, digestSessions } = require('./tradeCoach');
+  const stats = require('./weekly').weekStats(weekSessions);
+  // ruleCompliance defaults to true on Journal and can include planned
+  // records. Do not send that aggregate as proven rule-following.
+  const { compliant, checked, complianceRate, ...sessionCounts } = stats;
   const data = {
-    sessions: require('./weekly').weekStats(weekSessions),
+    sessions: sessionCounts,
+    rule_following: 'Unavailable: existing aggregate can include default or planned records; do not infer compliance.',
     recent_session_details: digestSessions(weekSessions),
     session_details_coverage: 'At most eight recent session summaries are supplied; do not assume all week details are present.',
     scores_and_movement: movement || 'Unavailable.',
@@ -714,7 +719,7 @@ async function writeWeeklyLetter({ user, system, weekSessions, movement, mindSta
       const raw = await llm.callLLM(
         buildWeeklyLetterPrompt({ user, system, weekSessions, movement, mindState, previousNote }),
         buildWeeklyLetterContent({ user, system, weekSessions, movement, mindState, previousNote }),
-        { maxTokens: 900, user }
+        { maxTokens: 900, user, trustedSystem: true }
       );
       const { letter, note } = splitWeeklyNote(raw);
       if (!letter) throw new Error('Weekly review was empty.');

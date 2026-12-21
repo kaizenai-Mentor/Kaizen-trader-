@@ -112,10 +112,12 @@ function normalizeContent(content) {
 
 // Clean the complete combined text before any provider, including retries.
 // Image bytes are not inspected or redacted.
-function sanitizeRequest(system, content, user) {
+function sanitizeRequest(system, content, user, options = {}) {
   const privacy = aiPrivacy.createContext(user);
   const norm = normalizeContent(content);
-  const cleanSystem = privacy.text(system);
+  // Only use trustedSystem for static app-authored policies that contain no
+  // trader data. Dynamic system prompts must still pass through the filter.
+  const cleanSystem = options.trustedSystem === true ? String(system) : privacy.text(system);
   const clean = privacy.text(norm.text);
   const safeContent = typeof content === 'string' ? clean : [
     ...norm.images.map(image => ({ type: 'image', dataUrl: image.dataUrl })),
@@ -391,7 +393,7 @@ function streamOpenRouter(p, system, content, maxTokens, requireComplete, firstT
 // ── Public API: call & stream with provider failover ───────────────
 
 async function callLLM(system, content, opts = {}) {
-  const request = sanitizeRequest(system, content, opts.user);
+  const request = sanitizeRequest(system, content, opts.user, opts);
   ({ system, content } = request);
   const list = configured();
   if (!list.length) throw new Error('No AI provider key configured');
@@ -454,7 +456,7 @@ async function callOpenRouter(p, system, content, maxTokens) {
  * behaviour and rethrow after a partial stream.
  */
 async function* streamLLM(system, content, opts = {}) {
-  const request = sanitizeRequest(system, content, opts.user);
+  const request = sanitizeRequest(system, content, opts.user, opts);
   ({ system, content } = request);
   const list = configured();
   if (!list.length) throw new Error('No AI provider key configured');

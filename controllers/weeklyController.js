@@ -84,7 +84,7 @@ async function getWeekly(req, res) {
       letter = weekly.EMPTY_WEEK_LETTER;
       letterCached = true; // deterministic — nothing to bill
     } else {
-      const cacheKey = `weekOf|${weekStart.toISOString().slice(0, 10)}|sessions|${stats.total}|v3`;
+      const cacheKey = `weekOf|${weekStart.toISOString().slice(0, 10)}|sessions|${stats.total}|v4`;
       const cached = !healedAnyAsset
         ? await Memory.findOne({
             userId, asset: 'Weekly Report', sessionData: cacheKey

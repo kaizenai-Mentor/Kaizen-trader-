@@ -119,3 +119,13 @@ test('weekly generation keeps trader data out of system instructions and capture
     assert.equal(saved, 'Review your checklist.');
   } finally { Object.assign(llm, orig); }
 });
+
+test('weekly AI data does not mistake default or planned records for confirmed compliance', () => {
+  const { buildWeeklyLetterContent } = require('../services/aiCoach');
+  const content = buildWeeklyLetterContent({ weekSessions: [{ state: 'PLANNED', sessionType: 'LIVE', ruleCompliance: true }] });
+  const data = JSON.parse(content.split('<weekly_data>\n')[1].split('\n</weekly_data>')[0]);
+  assert.match(data.rule_following, /Unavailable/);
+  assert.equal(data.sessions.total, 1);
+  assert.ok(!('complianceRate' in data.sessions));
+  assert.ok(!('compliant' in data.sessions));
+});
