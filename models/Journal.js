@@ -136,7 +136,7 @@ const JournalSchema = new mongoose.Schema({
   brokerVerification: {
     status: {
       type: String,
-      enum: ['VERIFIED', 'UNVERIFIED', 'STUDY_EXEMPT'],
+      enum: ['VERIFIED', 'REPORT_MATCHED', 'UNVERIFIED', 'STUDY_EXEMPT'],
       default: 'UNVERIFIED'
     },
     tradeHash: { type: String, default: '' },

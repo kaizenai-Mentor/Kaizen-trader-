@@ -85,6 +85,13 @@
       <p class="k-voice-privacy">Your browser may send audio to its speech service. Review the text before sending.</p>
       <p class="k-voice-privacy">AI providers receive your message and attached image. Text filtering can miss sensitive details, and images are not filtered. <a href="/privacy#p4">Privacy</a></p>
       <div class="k-attachmeta" id="attach-meta" hidden></div>
+      <div id="system-proposal" class="k-card" hidden data-initial="<%= (mode === 'thread' && thread.pendingSystemChange && thread.pendingSystemChange.id && thread.pendingSystemChange.status === 'pending') ? JSON.stringify(thread.pendingSystemChange) : '' %>" style="margin-top:14px"></div>
+      <div class="k-chatlog" id="chatlog" aria-live="polite">
+        <div class="k-typing" id="typing" hidden>
+          <span class="k-kanji k-kanji--sm">改</span>
+          <div class="k-msg-text k-typingdots"><span></span><span></span><span></span></div>
+        </div>
+      </div>
     </section>
 
     <!-- Card 4: Past conversations -->
@@ -167,12 +174,13 @@
     <p class="k-voice-privacy">Your browser may send audio to its speech service. Review the text before sending.</p>
       <p class="k-voice-privacy">AI providers receive your message and attached image. Text filtering can miss sensitive details, and images are not filtered. <a href="/privacy#p4">Privacy</a></p>
     <div class="k-attachmeta" id="attach-meta" hidden></div>
+      <div id="system-proposal" class="k-card" hidden data-initial="<%= (mode === 'thread' && thread.pendingSystemChange && thread.pendingSystemChange.id && thread.pendingSystemChange.status === 'pending') ? JSON.stringify(thread.pendingSystemChange) : '' %>" style="margin-top:14px"></div>
   </main>
 
   <% } %>
 
   <%- include('partials/footer') %>
-  <script src="/js/voice-input.js?v=3"></script>
+  <script src="/js/voice-input.js?v=4"></script>
   <script src="/js/chat-image-attachment.js?v=1"></script>
   <script>
     (function () {
@@ -244,15 +252,54 @@
         return t;
       }
 
+      var proposalBox = document.getElementById('system-proposal');
+      function showProposal(proposal) {
+        if (!proposalBox) return;
+        proposalBox.replaceChildren();
+        proposalBox.hidden = !proposal;
+        if (!proposal) return;
+        var title = document.createElement('strong'); title.textContent = 'Review a suggested Trading System change'; proposalBox.appendChild(title);
+        function line(label, text) {
+          var p = document.createElement('p'); p.style.whiteSpace = 'pre-wrap';
+          var b = document.createElement('strong'); b.textContent = label; p.appendChild(b);
+          p.appendChild(document.createTextNode(text || '(not set)')); proposalBox.appendChild(p);
+        }
+        line('Field: ', proposal.label);
+        line('Currently: ', proposal.before);
+        line('Proposed replacement: ', proposal.value);
+        var info = document.createElement('p'); info.textContent = 'Nothing changes unless you confirm. You can edit your Trading System directly instead.'; proposalBox.appendChild(info);
+        ['confirm', 'dismiss'].forEach(function (action) {
+          var button = document.createElement('button'); button.type = 'button'; button.className = 'k-btn k-btn--ghost';
+          button.textContent = action === 'confirm' ? 'Confirm and save' : 'Not now';
+          button.addEventListener('click', function () {
+            proposalBox.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+            fetch('/kaizen-ai/t/' + encodeURIComponent(threadId) + '/system-change', {
+              method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ proposalId: proposal.id, action: action })
+            }).then(function (r) { return r.json(); }).then(function (data) {
+              proposalBox.replaceChildren();
+              var result = document.createElement('p');
+              result.textContent = data.error || (data.dismissed ? 'No change made.' : 'Your Trading System has been updated.');
+              proposalBox.appendChild(result);
+            }).catch(function () {
+              info.textContent = 'Could not confirm the result. Check your Trading System before retrying.';
+            });
+          });
+          proposalBox.appendChild(button);
+        });
+      }
+      try { if (proposalBox && proposalBox.dataset.initial) showProposal(JSON.parse(proposalBox.dataset.initial)); } catch (_) {}
+
       var busy = false;
       function send(payload) {
         busy = true;
+        showProposal(null);
         sendBtn.disabled = true;
-        if (threadId && payload.message) addMsg('user', payload.message, !!payload.image);
-        if (!payload.message && payload.image && threadId) addMsg('user', '(chart attached)', true);
+        if (payload.message) addMsg('user', payload.message, !!payload.image);
+        if (!payload.message && payload.image) addMsg('user', '(chart attached)', true);
         input.value = '';
         attachment.clear();
-        if (typing) typing.hidden = false;
+        if (typing) { typing.hidden = false; if (log) log.appendChild(typing); }
         scrollBottom();
 
         function finish() {
@@ -262,39 +309,75 @@
           input.focus();
         }
 
-        // Live streaming (thread view). The first message still lands via
-        // redirect into its own thread page.
-        if (threadId && window.kaizenStream) {
+        // Stream both new and existing conversations; metadata supplies the new thread ID.
+        if (window.kaizenStream) {
           var live = addMsg('kaizen', '');
           var streamBuf = '';
+          var visible = '';
+          var erasing = false;
+          var pendingDone = null;
+          function eraseFailed() {
+            var chars = Array.from(visible);
+            if (!chars.length || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+              visible = streamBuf;
+              erasing = false;
+              if (live) renderCoachParas(live, visible);
+              if (pendingDone) { var done = pendingDone; pendingDone = null; done(); }
+              return;
+            }
+            visible = chars.slice(0, -Math.max(1, Math.ceil(chars.length / 12))).join('');
+            if (live) renderCoachParas(live, visible);
+            setTimeout(eraseFailed, 16);
+          }
           window.kaizenStream('/kaizen-ai/ask', Object.assign({ threadId: threadId, stream: 1 }, payload), {
+            onMeta: function (ev) {
+              if (!threadId && ev && ev.threadId) {
+                threadId = ev.threadId;
+                try { window.history.replaceState({}, '', '/kaizen-ai/t/' + encodeURIComponent(threadId)); } catch (_) {}
+              }
+            },
             onDelta: function (t) {
               if (typing) typing.hidden = true;
               streamBuf += t;
-              if (live) renderCoachParas(live, streamBuf);
+              if (!erasing) { visible = streamBuf; if (live) renderCoachParas(live, visible); }
               scrollBottom();
             },
+            onReset: function () {
+              streamBuf = '';
+              if (!erasing) { erasing = true; eraseFailed(); }
+              if (typing) typing.hidden = false;
+            },
             onDone: function (ev) {
-              // The server ships the final reply asterisk-free — swap it in.
-              if (ev && ev.final != null && live) renderCoachParas(live, ev.final);
-              finish();
+              var complete = function () {
+                if (ev && ev.final != null && live) renderCoachParas(live, ev.final);
+                if (ev && ev.systemProposal) showProposal(ev.systemProposal);
+                finish();
+              };
+              if (erasing) pendingDone = complete; else complete();
             },
             onError: function (msg) {
               if (typing) typing.hidden = true;
               if (live && !live.textContent) {
                 renderCoachParas(live, msg || 'KAIZEN could not respond. Try again in a moment.');
+              } else {
+                addMsg('kaizen', msg || 'The response was interrupted. Check the conversation before retrying.');
               }
               finish();
             },
             onJson: function (data) {
               if (typing) typing.hidden = true;
-              if (data && data.error) addMsg('kaizen', data.error);
-              else if (data && data.reply) addMsg('kaizen', data.reply);
+              if (data && data.error && live) renderCoachParas(live, data.error);
+              else if (data && data.reply && live) renderCoachParas(live, data.reply);
+              if (data && data.threadId && !threadId) {
+                threadId = data.threadId;
+                try { window.history.replaceState({}, '', '/kaizen-ai/t/' + encodeURIComponent(threadId)); } catch (_) {}
+              }
+              if (data && data.systemProposal) showProposal(data.systemProposal);
               finish();
             }
           }).catch(function () {
             if (typing) typing.hidden = true;
-            addMsg('kaizen', 'Connection dropped. Your message was sent — refresh in a moment.');
+            addMsg('kaizen', 'Connection dropped. Your message may have been saved. Check your conversations before retrying.');
             finish();
           });
           return;
@@ -310,9 +393,10 @@
             if (data.error) { addMsg('kaizen', data.error); return; }
             if (!threadId) { window.location = '/kaizen-ai/t/' + data.threadId; return; }
             addMsg('kaizen', data.reply);
+            if (data.systemProposal) showProposal(data.systemProposal);
           })
           .catch(function () {
-            addMsg('kaizen', 'Connection dropped. Your message was sent — refresh in a moment.');
+            addMsg('kaizen', 'Connection dropped. Your message may have been saved. Check your conversations before retrying.');
           })
           .finally(finish);
       }

@@ -49,7 +49,7 @@ const PROVIDERS = [
     baseUrlEnv: 'GEMINI_BASE_URL',
     defaultBase: 'https://generativelanguage.googleapis.com',
     modelEnv: 'GEMINI_MODEL',
-    defaultModel: 'gemini-2.5-flash'
+    defaultModel: 'gemini-3.1-flash-lite'
   },
   {
     name: 'openrouter',
@@ -57,7 +57,7 @@ const PROVIDERS = [
     baseUrlEnv: 'OPENROUTER_BASE_URL',
     defaultBase: 'https://openrouter.ai',
     modelEnv: 'OPENROUTER_MODEL',
-    defaultModel: 'google/gemini-2.5-flash'
+    defaultModel: 'google/gemini-3.1-flash-lite'
   }
 ];
 
@@ -74,7 +74,12 @@ function activeProvider() {
   return list.length ? list[0].name : null;
 }
 
-function modelFor(p) {
+function modelFor(p, opts = {}) {
+  if (opts.tier === 'weekly') {
+    const weeklyEnv = p.name.toUpperCase() + '_WEEKLY_MODEL';
+    if (process.env[weeklyEnv]) return process.env[weeklyEnv];
+    if (p.name === 'anthropic') return 'claude-sonnet-4-6';
+  }
   return process.env[p.modelEnv] || p.defaultModel;
 }
 
@@ -112,10 +117,12 @@ function normalizeContent(content) {
 
 // Clean the complete combined text before any provider, including retries.
 // Image bytes are not inspected or redacted.
-function sanitizeRequest(system, content, user) {
+function sanitizeRequest(system, content, user, options = {}) {
   const privacy = aiPrivacy.createContext(user);
   const norm = normalizeContent(content);
-  const cleanSystem = privacy.text(system);
+  // Only use trustedSystem for static app-authored policies that contain no
+  // trader data. Dynamic system prompts must still pass through the filter.
+  const cleanSystem = options.trustedSystem === true ? String(system) : privacy.text(system);
   const clean = privacy.text(norm.text);
   const safeContent = typeof content === 'string' ? clean : [
     ...norm.images.map(image => ({ type: 'image', dataUrl: image.dataUrl })),
@@ -126,17 +133,26 @@ function sanitizeRequest(system, content, user) {
 
 // ── Payload builders (one per provider) ────────────────────────────
 
-function anthropicPayload(system, norm, maxTokens, stream) {
+function anthropicPayload(system, norm, maxTokens, stream, opts = {}) {
   const content = [];
   for (const img of norm.images) {
     content.push({ type: 'image', source: { type: 'base64', media_type: img.mimeType, data: img.base64 } });
   }
   content.push({ type: 'text', text: norm.text || ' ' });
+  let systemBlocks = system;
+  const prefix = opts.cachePrefix;
+  // Cache only the static, app-authored prefix. Never include user-specific
+  // privacy markers, profile data, chat messages or images in the breakpoint.
+  if (process.env.ANTHROPIC_PROMPT_CACHE !== '0' && opts.trustedSystem && typeof prefix === 'string' && prefix.length && system.startsWith(prefix)) {
+    systemBlocks = [{ type: 'text', text: prefix, cache_control: { type: 'ephemeral' } }];
+    const tail = system.slice(prefix.length);
+    if (tail) systemBlocks.push({ type: 'text', text: tail });
+  }
   return JSON.stringify({
     model: null, // filled by caller
     max_tokens: maxTokens || 900,
     stream: !!stream,
-    system,
+    system: systemBlocks,
     messages: [{ role: 'user', content }]
   });
 }
@@ -171,7 +187,7 @@ function openrouterPayload(system, norm, maxTokens, stream) {
 
 // ── HTTP plumbing (https only; no new dependencies) ────────────────
 
-function postJSON(url, headers, payload, { onData, timeoutMs } = {}) {
+function postJSON(url, headers, payload, { onData, timeoutMs, firstTokenMs } = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const lib = u.protocol === 'http:' ? require('http') : https;
@@ -184,18 +200,21 @@ function postJSON(url, headers, payload, { onData, timeoutMs } = {}) {
         'Content-Length': Buffer.byteLength(payload)
       })
     };
+    let firstTimer = null;
+    function clearFirstTimer() { if (firstTimer) clearTimeout(firstTimer); firstTimer = null; }
     const req = lib.request(opts, (res) => {
       res.setEncoding('utf8');
       let data = '';
       res.on('data', (chunk) => {
         const s = chunk.toString();
         data += s;
-        if (onData) onData(s);
+        if (onData && onData(s) === true) clearFirstTimer();
       });
-      res.on('end', () => resolve({ status: res.statusCode, body: data }));
-      res.on('error', reject);
+      res.on('end', () => { clearFirstTimer(); resolve({ status: res.statusCode, body: data }); });
+      res.on('error', err => { clearFirstTimer(); reject(err); });
     });
-    req.on('error', reject);
+    req.on('error', err => { clearFirstTimer(); reject(err); });
+    if (firstTokenMs > 0) firstTimer = setTimeout(() => req.destroy(new Error('LLM first response timeout')), firstTokenMs);
     req.setTimeout(timeoutMs || 45000, () => {
       req.destroy();
       reject(new Error('LLM request timeout'));
@@ -225,10 +244,10 @@ function makeSSEParser(onData) {
 const adapters = {
   anthropic: {
     // Non-streaming call (streaming lives in streamAnthropic below).
-    async call(p, system, content, maxTokens) {
+    async call(p, system, content, maxTokens, opts = {}) {
       const norm = normalizeContent(content);
-      const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, false));
-      payload.model = modelFor(p);
+      const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, false, opts));
+      payload.model = modelFor(p, opts);
       const res = await postJSON(
         baseUrlFor(p) + '/v1/messages',
         { 'x-api-key': process.env[p.keyEnv], 'anthropic-version': '2023-06-01' },
@@ -269,19 +288,20 @@ function makeQueue() {
   };
 }
 
-function streamAnthropic(p, system, content, maxTokens, requireComplete) {
+function streamAnthropic(p, system, content, maxTokens, requireComplete, firstTokenMs, opts = {}) {
   const q = makeQueue();
+  let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
-  const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, true));
-  payload.model = modelFor(p);
+  const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, true, opts));
+  payload.model = modelFor(p, opts);
   const parser = makeSSEParser((data) => {
     if (data === '[DONE]') return;
     try {
       const evt = JSON.parse(data);
       if (evt.type === 'message_stop') complete = true;
       if (evt.type === 'content_block_delta' && evt.delta && typeof evt.delta.text === 'string') {
-        q.push(evt.delta.text);
+        if (evt.delta.text) { gotText = true; q.push(evt.delta.text); }
       } else if (evt.type === 'error') {
         q.fail(new Error('Anthropic stream error: ' + JSON.stringify(evt.error || {}).slice(0, 200)));
       }
@@ -291,7 +311,7 @@ function streamAnthropic(p, system, content, maxTokens, requireComplete) {
     baseUrlFor(p) + '/v1/messages',
     { 'x-api-key': process.env[p.keyEnv], 'anthropic-version': '2023-06-01' },
     JSON.stringify(payload),
-    { timeoutMs: 120000, onData: parser }
+    { timeoutMs: 120000, firstTokenMs, onData: chunk => { parser(chunk); return gotText; } }
   ).then((res) => {
     if (res.status !== 200) {
       q.fail(new Error('Anthropic HTTP ' + res.status + ': ' + res.body.slice(0, 300)));
@@ -304,12 +324,13 @@ function streamAnthropic(p, system, content, maxTokens, requireComplete) {
   return q.drain();
 }
 
-function streamGemini(p, system, content, maxTokens, requireComplete) {
+function streamGemini(p, system, content, maxTokens, requireComplete, firstTokenMs, opts = {}) {
   const q = makeQueue();
+  let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
   const payload = geminiPayload(system, norm, maxTokens);
-  const model = modelFor(p);
+  const model = modelFor(p, opts);
   const parser = makeSSEParser((data) => {
     if (data === '[DONE]') return;
     try {
@@ -322,7 +343,7 @@ function streamGemini(p, system, content, maxTokens, requireComplete) {
       const parts = candidate && candidate.content && candidate.content.parts;
       if (parts) {
         const text = parts.map(x => x.text || '').join('');
-        if (text) q.push(text);
+        if (text) { gotText = true; q.push(text); }
       }
       if (evt.error) {
         q.fail(new Error('Gemini stream error: ' + JSON.stringify(evt.error).slice(0, 200)));
@@ -333,7 +354,7 @@ function streamGemini(p, system, content, maxTokens, requireComplete) {
     baseUrlFor(p) + '/v1beta/models/' + model + ':streamGenerateContent?alt=sse',
     { 'x-goog-api-key': process.env[p.keyEnv] },
     payload,
-    { timeoutMs: 120000, onData: parser }
+    { timeoutMs: 120000, firstTokenMs, onData: chunk => { parser(chunk); return gotText; } }
   ).then((res) => {
     if (res.status !== 200) {
       q.fail(new Error('Gemini HTTP ' + res.status + ': ' + res.body.slice(0, 300)));
@@ -346,19 +367,20 @@ function streamGemini(p, system, content, maxTokens, requireComplete) {
   return q.drain();
 }
 
-function streamOpenRouter(p, system, content, maxTokens, requireComplete) {
+function streamOpenRouter(p, system, content, maxTokens, requireComplete, firstTokenMs, opts = {}) {
   const q = makeQueue();
+  let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
   const payload = JSON.parse(openrouterPayload(system, norm, maxTokens, true));
-  payload.model = modelFor(p);
+  payload.model = modelFor(p, opts);
   const parser = makeSSEParser((data) => {
     if (data === '[DONE]') { complete = true; return; }
     try {
       const evt = JSON.parse(data);
       if (evt.error) q.fail(new Error('OpenRouter stream error'));
       const delta = evt.choices && evt.choices[0] && evt.choices[0].delta;
-      if (delta && typeof delta.content === 'string' && delta.content) q.push(delta.content);
+      if (delta && typeof delta.content === 'string' && delta.content) { gotText = true; q.push(delta.content); }
     } catch (e) { /* ignore partials */ }
   });
   postJSON(
@@ -369,7 +391,7 @@ function streamOpenRouter(p, system, content, maxTokens, requireComplete) {
       'X-Title': 'KAIZEN'
     },
     JSON.stringify(payload),
-    { timeoutMs: 120000, onData: parser }
+    { timeoutMs: 120000, firstTokenMs, onData: chunk => { parser(chunk); return gotText; } }
   ).then((res) => {
     if (res.status !== 200) {
       q.fail(new Error('OpenRouter HTTP ' + res.status + ': ' + res.body.slice(0, 300)));
@@ -385,7 +407,7 @@ function streamOpenRouter(p, system, content, maxTokens, requireComplete) {
 // ── Public API: call & stream with provider failover ───────────────
 
 async function callLLM(system, content, opts = {}) {
-  const request = sanitizeRequest(system, content, opts.user);
+  const request = sanitizeRequest(system, content, opts.user, opts);
   ({ system, content } = request);
   const list = configured();
   if (!list.length) throw new Error('No AI provider key configured');
@@ -393,9 +415,9 @@ async function callLLM(system, content, opts = {}) {
   for (const p of list) {
     try {
       let response;
-      if (p.name === 'anthropic') response = await adapters.anthropic.call(p, system, content, opts.maxTokens);
-      else if (p.name === 'gemini') response = await callGemini(p, system, content, opts.maxTokens);
-      else response = await callOpenRouter(p, system, content, opts.maxTokens);
+      if (p.name === 'anthropic') response = await adapters.anthropic.call(p, system, content, opts.maxTokens, opts);
+      else if (p.name === 'gemini') response = await callGemini(p, system, content, opts.maxTokens, opts);
+      else response = await callOpenRouter(p, system, content, opts.maxTokens, opts);
       return request.privacy.restore(response);
     } catch (err) {
       providerAlerts.providerFailed(p.name, err);
@@ -405,10 +427,10 @@ async function callLLM(system, content, opts = {}) {
   throw lastErr || new Error('All providers failed');
 }
 
-async function callGemini(p, system, content, maxTokens) {
+async function callGemini(p, system, content, maxTokens, opts = {}) {
   const norm = normalizeContent(content);
   const res = await postJSON(
-    baseUrlFor(p) + '/v1beta/models/' + modelFor(p) + ':generateContent',
+    baseUrlFor(p) + '/v1beta/models/' + modelFor(p, opts) + ':generateContent',
     { 'x-goog-api-key': process.env[p.keyEnv] },
     geminiPayload(system, norm, maxTokens)
   );
@@ -421,10 +443,10 @@ async function callGemini(p, system, content, maxTokens) {
   return text;
 }
 
-async function callOpenRouter(p, system, content, maxTokens) {
+async function callOpenRouter(p, system, content, maxTokens, opts = {}) {
   const norm = normalizeContent(content);
   const payload = JSON.parse(openrouterPayload(system, norm, maxTokens, false));
-  payload.model = modelFor(p);
+  payload.model = modelFor(p, opts);
   const res = await postJSON(
     baseUrlFor(p) + '/api/v1/chat/completions',
     {
@@ -448,7 +470,7 @@ async function callOpenRouter(p, system, content, maxTokens) {
  * behaviour and rethrow after a partial stream.
  */
 async function* streamLLM(system, content, opts = {}) {
-  const request = sanitizeRequest(system, content, opts.user);
+  const request = sanitizeRequest(system, content, opts.user, opts);
   ({ system, content } = request);
   const list = configured();
   if (!list.length) throw new Error('No AI provider key configured');
@@ -458,9 +480,9 @@ async function* streamLLM(system, content, opts = {}) {
     let received = false;
     const restorer = request.privacy.createRestorer();
     try {
-      const gen = p.name === 'anthropic' ? streamAnthropic(p, system, content, opts.maxTokens, opts.requireComplete)
-        : p.name === 'gemini' ? streamGemini(p, system, content, opts.maxTokens, opts.requireComplete)
-        : streamOpenRouter(p, system, content, opts.maxTokens, opts.requireComplete);
+      const gen = p.name === 'anthropic' ? streamAnthropic(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs, opts)
+        : p.name === 'gemini' ? streamGemini(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs, opts)
+        : streamOpenRouter(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs, opts);
       for await (const chunk of gen) {
         received = true;
         const restored = restorer.push(chunk);

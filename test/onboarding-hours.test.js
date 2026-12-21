@@ -17,7 +17,7 @@ test('onboarding offers session choices and a custom-hours field', () => {
 test('onboarding stores the chosen session or the trader’s exact custom hours', async t => {
   const find = User.findById, ensure = TradingSystem.ensureForUser;
   t.after(() => { User.findById = find; TradingSystem.ensureForUser = ensure; });
-  User.findById = async () => ({ _id: 'u1' });
+  User.findById = async () => ({ _id: 'u1', async save() {} });
   let system;
   TradingSystem.ensureForUser = async () => system;
   async function run(body) {

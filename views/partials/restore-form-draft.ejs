@@ -1,0 +1,22 @@
+<script>
+  // Only validation errors include a draft. Select changes run first so their
+  // normal visibility handlers cannot clear restored custom values afterward.
+  document.querySelectorAll('form[data-form-draft]').forEach(function (form) {
+    var draft;
+    try { draft = JSON.parse(form.dataset.formDraft || '{}'); } catch (_) { return; }
+    Object.keys(draft).forEach(function (name) {
+      var field = form.elements.namedItem(name);
+      if (field && field.tagName === 'SELECT' && typeof draft[name] === 'string') {
+        field.value = draft[name]; field.dispatchEvent(new Event('change'));
+      }
+    });
+    Object.keys(draft).forEach(function (name) {
+      var field = form.elements.namedItem(name);
+      if (field && field.tagName !== 'SELECT' && typeof draft[name] === 'string') field.value = draft[name];
+    });
+    if (Object.keys(draft).length) {
+      var optional = form.querySelector('details');
+      if (optional) optional.open = true;
+    }
+  });
+</script>

@@ -2,7 +2,7 @@
 <html lang="<%= lang %>">
 <head>
   <%- include('partials/head') %>
-  <title>My Trading System · 改 KAIZEN</title>
+  <title>Trading System · 改 KAIZEN</title>
 </head>
 <body class="k-app">
   <%- include('partials/navbar', { user }) %>
@@ -16,18 +16,16 @@
           <h1 class="k-title"><%= t('ts.h1') %></h1>
           <p class="k-sub"><%= t('ts.sub') %></p>
         </div>
-        <div class="k-versionchip">
-          <span class="k-versionnum">v<%= system.version || 1 %></span>
-          <span class="k-versionmeta"><%= (system.history || []).length %> <%= t('ts.version') %><%= (system.history || []).length === 1 ? '' : 's' %> <%= t('ts.onRecord') %></span>
-        </div>
+
       </div>
 
       <% if (saved) { %>
         <div class="k-savenote">
-          <span class="k-badge-glyph">改</span><%= t('ts.savedAs') %> <%= system.version %><%= t('ts.fromNowOn') %></div>
+          <span class="k-badge-glyph">改</span>Your Trading System has been saved.</div>
       <% } %>
 
-      <form method="POST" action="/settings/trading-system" class="k-formgrid">
+      <% if (typeof error !== 'undefined' && error) { %><div class="k-autherror"><%= error %></div><% } %>
+      <form method="POST" action="/settings/trading-system" class="k-formgrid" data-form-draft="<%= typeof formDraft !== 'undefined' ? JSON.stringify(formDraft) : '' %>">
 
         <section class="k-formcard">
           <h2 class="k-cardtitle"><%= t('ts.identity') %></h2>
@@ -64,7 +62,7 @@
           <div class="k-fieldrow">
             <div class="k-field">
               <label class="k-fieldlabel" for="riskPerTrade"><%= t('form.riskPerTrade') %></label>
-              <input class="k-input" type="text" id="riskPerTrade" name="riskPerTrade" value="<%= system.riskRules.riskPerTrade %>" placeholder="e.g. 1% of account">
+              <input class="k-input" type="text" id="riskPerTrade" name="riskPerTrade" value="<%= system.riskRules.riskPerTrade %>" placeholder="e.g. 1%">
             </div>
             <div class="k-field">
               <label class="k-fieldlabel" for="maxDailyTrades"><%= t('ts.maxTrades') %></label>
@@ -74,7 +72,7 @@
           <div class="k-fieldrow">
             <div class="k-field">
               <label class="k-fieldlabel" for="dailyDrawdown"><%= t('ts.drawdown') %></label>
-              <input class="k-input" type="text" id="dailyDrawdown" name="dailyDrawdown" value="<%= system.riskRules.dailyDrawdown %>" placeholder="e.g. 3% then stop">
+              <input class="k-input" type="text" id="dailyDrawdown" name="dailyDrawdown" value="<%= system.riskRules.dailyDrawdown %>" placeholder="e.g. 3%">
             </div>
             <div class="k-field">
               <label class="k-fieldlabel" for="maxPositionSize"><%= t('ts.maxPos') %></label>
@@ -107,6 +105,12 @@
           </div>
         </section>
 
+        <section class="k-formcard">
+          <h2 class="k-cardtitle">Your method and additional limits</h2>
+          <p class="k-cardsub">Optional. KAIZEN uses your own rules; these settings do not connect to your broker or monitor live trades.</p>
+          <%- include('partials/coach-profile-fields', { coachProfile }) %>
+        </section>
+
         <section class="k-formcard k-savecard">
           <div class="k-field">
             <label class="k-fieldlabel" for="changeNote"><%= t('ts.whatChanged') %></label>
@@ -124,6 +128,7 @@
   </main>
 
   <%- include('partials/footer') %>
+  <%- include('partials/restore-form-draft') %>
   <script src="/js/app.js"></script>
   <script>if (window.feather) feather.replace();</script>
 </body>

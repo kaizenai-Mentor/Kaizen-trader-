@@ -99,7 +99,8 @@
         <p class="k-authsub"><%= t('register.buildSub') %></p>
       </div>
 
-      <form action="/auth/onboarding/rules" method="POST" class="k-authform">
+      <% if (error) { %><div class="k-autherror"><%= error %></div><% } %>
+      <form action="/auth/onboarding/rules" data-form-draft="<%= typeof formDraft !== 'undefined' ? JSON.stringify(formDraft) : '' %>" method="POST" class="k-authform">
 
         <div class="k-fieldrow">
           <div class="k-field">
@@ -179,6 +180,20 @@
           <textarea class="k-input" id="entryRules" name="entryRules" rows="2" placeholder="<%= t('register.entryPh') %>"></textarea>
         </div>
 
+        <div class="k-field">
+          <label class="k-fieldlabel" for="exitRules">Where do your targets go? (optional)</label>
+          <textarea class="k-input" id="exitRules" name="exitRules" rows="2" maxlength="2000"></textarea>
+        </div>
+        <div class="k-field">
+          <label class="k-fieldlabel" for="noTradeConditions">When do you not trade? (optional)</label>
+          <textarea class="k-input" id="noTradeConditions" name="noTradeConditions" rows="2"></textarea>
+        </div>
+        <details class="k-field" style="margin-bottom:16px">
+          <summary>Optional method and additional limits</summary>
+          <p class="k-fieldhint">Help KAIZEN understand your own method. You can add or change these later.</p>
+          <%- include('partials/coach-profile-fields') %>
+        </details>
+
         <div class="k-fieldrow k-fieldrow--3">
           <div class="k-field">
             <label class="k-fieldlabel" for="riskPerTrade"><%= t('form.riskPerTrade') %></label>
@@ -211,6 +226,7 @@
   </div>
 
   <script>if (window.feather) feather.replace();</script>
+  <%- include('partials/restore-form-draft') %>
   <script src="/js/app.js"></script>
 </body>
 </html>
