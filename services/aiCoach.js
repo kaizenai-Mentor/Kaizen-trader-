@@ -676,66 +676,50 @@ async function* streamAnalysis({ session, user, system, recentSessions, mindStat
  * integration: the letter may acknowledge what the trader has been working
  * on — in their own interest, privately.
  */
-function buildWeeklyLetterPrompt({ user, system, weekSessions, movement, mindState }) {
-  const stats = require('./weekly').weekStats(weekSessions);
-  const dimLines = DIMENSION_ORDER.map(k => {
-    const d = movement && movement.dimensions[k];
-    if (!d) return null;
-    const delta = d.delta == null ? 'building' : (d.delta > 0 ? `+${d.delta}` : String(d.delta));
-    return `${k}: now ${d.now != null ? d.now : 'building'} (${delta} vs pre-week)`;
-  }).filter(Boolean).join('\n');
+function buildWeeklyLetterPrompt() {
+  return require('./tradeCoach').buildSystemPrompt() + '\n\nWrite the weekly review using the weekly format. Do not invent missing data. A single comparison is not a multi-week trend.';
+}
 
-  const themes = mindState && mindState.themes && mindState.themes.length
-    ? mindState.themes.filter(t => t.status !== 'resolved').slice(0, 3).map(t =>
-        `- ${t.name} [${t.status}]${t.note ? ` — ${t.note}` : ''}`).join('\n')
-    : '';
+function buildWeeklyLetterContent({ user, system, weekSessions, movement, mindState, previousNote }) {
+  const { buildTraderContext, digestSessions } = require('./tradeCoach');
+  const data = {
+    sessions: require('./weekly').weekStats(weekSessions),
+    recent_session_details: digestSessions(weekSessions),
+    session_details_coverage: 'At most eight recent session summaries are supplied; do not assume all week details are present.',
+    scores_and_movement: movement || 'Unavailable.',
+    previously_saved_note: previousNote || 'Unavailable.',
+    trade_count: 'Unavailable; do not infer from session count.',
+    goals_kept: 'Unavailable.',
+    reflection_streak: 'Unavailable.',
+    trend_over_multiple_weeks: 'Unavailable unless explicitly supported by the provided movement and comparison dates.'
+  };
+  return buildTraderContext({ user, system, sessions: undefined, mindState }) +
+    '\n\n<weekly_data>\n' + JSON.stringify(data, null, 2) + '\n</weekly_data>\nWrite this week’s review.';
+}
 
-  const sessionsLines = (weekSessions || []).slice(0, 10).map(s => {
-    const ctx = resolveSessionContext(s);
-    const pairLabel = ctx.instrument || (s.sessionType === 'STUDY' ? 'Market Study' : 'Unspecified Pair');
-    const stratLabel = ctx.strategy ? `, strategy: "${ctx.strategy}"` : '';
-    return `- Pair: ${pairLabel}${stratLabel} (${s.sessionType || 'LIVE'}, outcome: ${s.outcome || '?'}, ${s.state}, ${s.ruleCompliance === true ? 'inside rules' : s.ruleCompliance === false ? 'broke rules' : 'rules not recorded'})`;
-  }).join('\n');
-
-  return `You are KAIZEN (改), writing the weekly letter for the trader. This is a private letter about their week of trading practice. It is read on one page, on a phone, with a cup of coffee.
-
-HARD RULES:
-- NEVER include a score line, percentage-as-judgment, or rank. Movement facts may be referenced plainly ("risk held steady"), but this letter is words, not numbers.
-- No profit promises, no performance claims. Practice consistency is never trading performance.
-- NEVER confuse a strategy or setup name (such as "Daily Candlestick Liquidity") with a currency pair or instrument (such as AUDJPY or XAUUSD). Always refer to a strategy as their strategy/setup, and refer to the currency pair as the market pair traded.
-- One page. Four short sections max. Warm, direct, zero flattery.
-- LANGUAGE: always write the letter in English.
-- VOICE: the letter speaks TO them — "your week", "your execution", "you held". Never third person ("the trader"), never bare noun phrases where possession matters ("execution held" → "your execution held").
-
-THE WEEK:
-Sessions: ${stats.total} (${stats.byType.LIVE} live, ${stats.byType.BACKTEST} backtest, ${stats.byType.STUDY} study)
-Loop: ${stats.loopCompleted} fully analyzed, ${stats.loopOpen} still open
-Inside rules: ${stats.complianceRate == null ? 'not recorded this week' : stats.compliant + ' of ' + stats.checked}
-Dimension movement (background — reference at most one, in words):
-${dimLines || 'no computed movement yet'}
-Sessions this week:
-${sessionsLines || 'none'}
-${themes ? `What they have been working on psychologically (from private conversations — acknowledge only if the week's sessions reflect it, and gently):\n${themes}` : ''}
-${system && system.name ? `Their system: "${system.name}" (v${system.version}).` : ''}
-
-WRITE THE LETTER with exactly these sections, no headers needed:
-1. Two-three sentences: the week in plain words.
-2. The strongest moment — something specific they did.
-3. The one pattern most worth attention next week — direct, not harsh.
-4. One focus for next week, phrased as a process, not an outcome.`;
+// Only a final, single-line machine note is accepted; do not show it as part
+// of the letter. It is data on future requests, never a system instruction.
+function splitWeeklyNote(raw) {
+  const text = String(raw || '').trim();
+  const match = text.match(/(?:^|\n)NOTE_FOR_NEXT_WEEK:[ \t]*([^\r\n]+)[ \t]*$/);
+  if (!match) return { letter: text, note: '' };
+  return { letter: text.slice(0, match.index).trim(), note: match[1].trim().slice(0, 500) };
 }
 
 const DIMENSION_ORDER = ['process', 'risk', 'execution', 'behavior', 'learning'];
 
-async function writeWeeklyLetter({ user, system, weekSessions, movement, mindState }) {
+async function writeWeeklyLetter({ user, system, weekSessions, movement, mindState, previousNote, onNote }) {
   if (llm.available()) {
     try {
       const raw = await llm.callLLM(
-        buildWeeklyLetterPrompt({ user, system, weekSessions, movement, mindState }),
-        'Write this week\'s letter.',
+        buildWeeklyLetterPrompt({ user, system, weekSessions, movement, mindState, previousNote }),
+        buildWeeklyLetterContent({ user, system, weekSessions, movement, mindState, previousNote }),
         { maxTokens: 900, user }
       );
-      return raw.trim();
+      const { letter, note } = splitWeeklyNote(raw);
+      if (!letter) throw new Error('Weekly review was empty.');
+      if (note && typeof onNote === 'function') onNote(note);
+      return letter;
     } catch (err) {
       console.error('Weekly letter API error:', err.message);
       // fall through to deterministic
@@ -792,5 +776,8 @@ module.exports = {
   buildSessionReview,
   parseSessionReview,
   writeWeeklyLetter,
+  buildWeeklyLetterPrompt,
+  buildWeeklyLetterContent,
+  splitWeeklyNote,
   buildWeeklyFallback
 };

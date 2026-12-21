@@ -60,23 +60,17 @@ test('KAIZEN AI carries the merged identity line', () => {
   assert.match(sub, /your trades, your emotions, and the patterns connecting both/i);
 });
 
-test('trade coach is one room — no psychology-room routing, five layers present', () => {
+test('trade coach integrates trade and emotional context without routing away', () => {
   const tradeCoach = require('../services/tradeCoach');
   const prompt = tradeCoach.buildSystemPrompt({
-    user: { username: 'Kai' },
-    system: null,
-    sessions: [],
+    user: {}, system: null, sessions: [],
     mindState: { themes: [{ name: 'Greed after wins', status: 'active', note: '' }] }
   });
-  assert.ok(!/Psychology room/.test(prompt), 'prompt must not send anyone away');
-  assert.match(prompt, /ONE ROOM, FIVE LAYERS/);
-  assert.match(prompt, /trade outcomes/);
-  assert.match(prompt, /emotional triggers/);
-  assert.match(prompt, /behavioral mistakes/);
-  assert.match(prompt, /recurring patterns/);
-  assert.match(prompt, /improvement action/);
-  assert.match(prompt, /Greed after wins/, 'their patterns are context');
-  assert.match(prompt, /you don't predict markets/i, 'boundary intact');
+  assert.doesNotMatch(prompt, /Psychology room/);
+  assert.match(prompt, /UNDERSTAND THE PERSON, THEN THE PROCESS/);
+  assert.match(prompt, /EMOTIONAL INTELLIGENCE/);
+  assert.match(tradeCoach.buildTraderContext({ mindState: { themes: [{ name: 'Greed after wins', status: 'active' }] } }), /Greed after wins/);
+  assert.match(prompt, /Never predict price/);
 });
 
 test('weekly view renders the proposals section (the merged Improve page)', () => {

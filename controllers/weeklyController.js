@@ -84,7 +84,7 @@ async function getWeekly(req, res) {
       letter = weekly.EMPTY_WEEK_LETTER;
       letterCached = true; // deterministic — nothing to bill
     } else {
-      const cacheKey = `weekOf|${weekStart.toISOString().slice(0, 10)}|sessions|${stats.total}|v2`;
+      const cacheKey = `weekOf|${weekStart.toISOString().slice(0, 10)}|sessions|${stats.total}|v3`;
       const cached = !healedAnyAsset
         ? await Memory.findOne({
             userId, asset: 'Weekly Report', sessionData: cacheKey
@@ -94,13 +94,23 @@ async function getWeekly(req, res) {
         letter = cached.response;
         letterCached = true;
       } else {
+        const previousWeek = new Date(weekStart);
+        previousWeek.setDate(previousWeek.getDate() - 7);
+        const previousPrefix = `weekOf|${previousWeek.toISOString().slice(0, 10)}|`;
+        const previous = await Memory.findOne({
+          userId, asset: 'Weekly Report', sessionData: { $regex: '^' + previousPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') },
+          weeklyNote: { $exists: true, $nin: ['', null] }
+        }).sort({ createdAt: -1 }).lean();
+        let weeklyNote = '';
         letter = await aiCoach.writeWeeklyLetter({
-          user, system, weekSessions, movement: move, mindState
+          user, system, weekSessions, movement: move, mindState,
+          previousNote: previous && previous.weeklyNote,
+          onNote(note) { weeklyNote = note; }
         });
         try {
           await Memory.create({
             userId, type: 'journal', asset: 'Weekly Report',
-            sessionData: cacheKey, response: letter, sessionScore: stats.total
+            sessionData: cacheKey, response: letter, sessionScore: stats.total, weeklyNote
           });
         } catch (memErr) {
           console.error('Weekly letter archive error:', memErr.message);

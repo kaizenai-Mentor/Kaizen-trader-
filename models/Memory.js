@@ -18,6 +18,8 @@ const MemorySchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  // Internal note from a generated weekly review, used only for next week's review.
+  weeklyNote: { type: String, default: '', maxlength: 500 },
   sessionScore: {
     type: Number,
     default: 0

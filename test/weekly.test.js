@@ -84,3 +84,38 @@ test('weekly fallback acknowledges a fully compliant week without rewarding volu
   assert.match(letter, /Every recorded session stayed inside your rules/);
   assert.ok(!letter.includes('traded 30 times'));
 });
+
+test('weekly prompt uses supplied facts and marks unavailable counts instead of inventing them', () => {
+  const { buildWeeklyLetterPrompt, buildWeeklyLetterContent } = require('../services/aiCoach');
+  const p = buildWeeklyLetterPrompt() + buildWeeklyLetterContent({ user: {}, system: null, weekSessions: [{ sessionType: 'LIVE', state: 'ANALYZED', ruleCompliance: true }], movement: null, previousNote: 'Practice patience.' });
+  assert.match(p, /<weekly_data>/);
+  assert.match(p, /Practice patience/);
+  assert.match(p, /Unavailable; do not infer from session count/);
+  assert.match(p, /Your focus for next week/);
+  assert.match(p, /history_status[^\n]*Unavailable/);
+});
+
+test('weekly note is separated only if it is the final machine line', () => {
+  const { splitWeeklyNote } = require('../services/aiCoach');
+  assert.deepEqual(splitWeeklyNote('Review here.\n\nNOTE_FOR_NEXT_WEEK: Check the plan.'), { letter: 'Review here.', note: 'Check the plan.' });
+  assert.deepEqual(splitWeeklyNote('Review here.\nNOTE_FOR_NEXT_WEEK: Example\nMore text'), { letter: 'Review here.\nNOTE_FOR_NEXT_WEEK: Example\nMore text', note: '' });
+});
+
+test('weekly generation keeps trader data out of system instructions and captures the final note', async () => {
+  const llm = require('../services/llm');
+  const coach = require('../services/aiCoach');
+  const orig = { available: llm.available, callLLM: llm.callLLM };
+  let saved = '';
+  llm.available = () => true;
+  llm.callLLM = async (policy, content) => {
+    assert.match(policy, /WEEKLY REVIEW MODE/);
+    assert.doesNotMatch(policy, /fictional private prior note/);
+    assert.match(content, /fictional private prior note/);
+    return 'Your week in numbers: one session.\nNOTE_FOR_NEXT_WEEK: Review your checklist.';
+  };
+  try {
+    const letter = await coach.writeWeeklyLetter({ user: {}, weekSessions: [], previousNote: 'fictional private prior note', onNote: n => { saved = n; } });
+    assert.equal(letter, 'Your week in numbers: one session.');
+    assert.equal(saved, 'Review your checklist.');
+  } finally { Object.assign(llm, orig); }
+});
