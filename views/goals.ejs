@@ -6,82 +6,39 @@
 </head>
 <body class="app-page">
   <%- include('partials/navbar') %>
-
-  <main class="app-main">
-
-    <div style="margin-bottom:24px;">
-      <div style="font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;display:flex;align-items:center;gap:8px;">
-        <span style="width:16px;height:1px;background:var(--gold);display:inline-block;"></span><%= t('goals.eyebrow') %></div>
-      <h1 style="font-size:1.6rem;font-weight:700;color:var(--text-primary);margin-bottom:4px;"><%= t('goals.h1') %></h1>
-      <p style="font-size:0.82rem;color:var(--ash);font-style:italic;"><%= t('goals.sub') %></p>
-    </div>
-
-    <div class="k-card" style="margin-bottom:20px;">
-      <div class="k-panel-title" style="margin-bottom:12px;"><%= t('goals.yours') %></div>
-      <% if (!goals.length) { %>
-        <p style="font-size:0.84rem;color:var(--ash);font-style:italic;"><%= t('goals.empty') %></p>
-      <% } %>
-      <% goals.forEach(function (g) { %>
-        <a href="/goals/<%= g._id %>" style="display:block;border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:12px;text-decoration:none;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-            <div>
-              <div style="font-family:'DM Mono',monospace;font-size:0.54rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--gold);margin-bottom:2px;"><%= t('goals.yourGoal') %></div>
-              <div style="font-weight:700;color:var(--text-primary);font-size:1.02rem;"><%= g.title %></div>
-              <% if (g.rationale) { %>
-                <div style="font-size:0.78rem;color:var(--ash);font-style:italic;margin-top:3px;">"<%= g.rationale %>"</div>
-              <% } %>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <span class="k-chip" style="padding:3px 9px;font-size:0.52rem;"><%= g.status %></span>
-              <% if ((g.progressLog || []).some(function(e){ return e && (e.source === 'SESSION' || e.sessionId); })) { %>
-                <span class="k-chip" style="padding:3px 9px;font-size:0.52rem;border-color:rgba(245,197,24,0.45);color:var(--gold);">⚡ SESSION AUTO-SYNC</span>
-              <% } %>
-              <% if (g.dueToday) { %><span class="k-chip" style="padding:3px 9px;font-size:0.52rem;border-color:var(--gold);color:var(--gold);"><%= t('goals.feedbackDue') %></span><% } else if (g.status === 'ACTIVE') { %><span class="k-chip" style="padding:3px 9px;font-size:0.52rem;"><%= t('goals.loggedToday') %></span><% } %>
-            </div>
-          </div>
-
-          <% if (g.guidance && g.guidance.doingWell) { %>
-            <% if (g.guidance.sessionVerdict) { %>
-              <div style="margin-top:12px;padding:10px 14px;border-radius:8px;background:rgba(245,197,24,0.06);border-left:3px solid var(--gold);">
-                <div style="font-family:'DM Mono',monospace;font-size:0.52rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px;">改 KAIZEN VERDICT · RECALLED FROM YOUR SESSIONS</div>
-                <p style="font-size:0.81rem;line-height:1.62;color:var(--text-primary);margin:0;"><%= g.guidance.sessionVerdict %></p>
-              </div>
-            <% } %>
-            <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
-              <div>
-                <div style="font-family:'DM Mono',monospace;font-size:0.54rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--green, #4ec9b0);margin-bottom:4px;"><%= t('goals.whatDoingWell') %></div>
-                <p style="font-size:0.82rem;line-height:1.65;color:var(--text-primary);margin:0;white-space:pre-line;"><%= g.guidance.doingWell %></p>
-              </div>
-              <div>
-                <div style="font-family:'DM Mono',monospace;font-size:0.54rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--red, #e06c75);margin-bottom:4px;"><%= t('goals.biggestObstacle') %></div>
-                <p style="font-size:0.82rem;line-height:1.65;color:var(--text-primary);margin:0;white-space:pre-line;"><%= g.guidance.obstacle %></p>
-              </div>
-              <div style="border-left:2px solid var(--gold);padding-left:10px;">
-                <div style="font-family:'DM Mono',monospace;font-size:0.54rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px;"><%= t('goals.todaysFocus') %></div>
-                <p style="font-size:0.82rem;line-height:1.65;color:var(--text-primary);margin:0;white-space:pre-line;"><%= g.guidance.todaysFocus %></p>
-              </div>
-            </div>
-          <% } %>
-        </a>
-      <% }); %>
-    </div>
-
-    <div class="k-card">
-      <div class="k-panel-title" style="margin-bottom:12px;"><%= t('goals.new') %></div>
+  <main class="app-main k-goals-page">
+    <header class="k-goals-header">
+      <div class="k-goals-eyebrow">YOUR DEVELOPMENT</div>
+      <h1>My Goals</h1>
+      <p>Your goal. Your process. One clear step at a time.</p>
+    </header>
+    <section aria-labelledby="your-goals-heading">
+      <div class="k-goals-section-head"><h2 id="your-goals-heading">Your goals</h2><span><%= goals.length %> <%= goals.length === 1 ? 'goal' : 'goals' %></span></div>
+      <% if (!goals.length) { %><div class="k-goal-empty">No goals yet. When you are ready, choose something that matters to you.</div><% } %>
+      <div class="k-goal-list">
+        <% goals.forEach(function (g) { %>
+          <a class="k-goal-tile" href="/goals/<%= g._id %>">
+            <div class="k-goal-tile-top"><span class="k-goals-eyebrow">YOUR GOAL</span><span class="k-goal-status"><%= g.status %></span></div>
+            <h3><%= g.title %></h3>
+            <% if (g.rationale) { %><p><%= g.rationale %></p><% } %>
+            <div class="k-goal-tile-foot"><span>Explore your guidance</span><span aria-hidden="true">→</span></div>
+          </a>
+        <% }); %>
+      </div>
+    </section>
+    <section class="k-goal-create" aria-labelledby="new-goal-heading">
+      <div class="k-goals-eyebrow">YOUR NEXT CHAPTER</div>
+      <h2 id="new-goal-heading">Set a goal</h2>
+      <p>What would you like to work towards? Use your own words.</p>
       <form method="POST" action="/goals">
-        <label style="display:block;font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--ash);margin-bottom:6px;"><%= t('goals.titleLabel') %></label>
-        <input class="k-input" name="title" required maxlength="140" style="margin-bottom:12px;" placeholder="<%= t('goals.titlePh') %>">
-        <label style="display:block;font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--ash);margin-bottom:6px;"><%= t('goals.rationaleLabel') %></label>
-        <input class="k-input" name="rationale" maxlength="500" style="margin-bottom:14px;" placeholder="<%= t('goals.rationalePh') %>">
-        <button type="submit" class="k-btn" style="font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.12em;text-transform:uppercase;"><%= t('goals.create') %></button>
-        <p style="font-size:0.78rem;color:var(--ash);font-style:italic;margin-top:12px;"><%= t('goals.propHint') %></p>
+        <label for="goal-title">Your goal</label>
+        <input class="k-input" id="goal-title" name="title" required maxlength="140" placeholder="e.g. Build my trading confidence">
+        <label for="goal-why">Why it matters to you <span>(optional)</span></label>
+        <input class="k-input" id="goal-why" name="rationale" maxlength="500" placeholder="What makes this goal meaningful?">
+        <button type="submit" class="k-btn k-btn-primary">Set my goal</button>
       </form>
-    </div>
-
-    <div style="margin-top:24px;">
-      <a href="/dashboard" class="k-btn k-btn--ghost" style="font-family:'DM Mono',monospace;font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;"><%= t('goals.back') %></a>
-    </div>
-
+    </section>
+    <a class="k-goal-back" href="/dashboard">← Back to dashboard</a>
   </main>
   <script src="/js/app.js"></script>
 </body>

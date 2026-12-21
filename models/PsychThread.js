@@ -29,6 +29,11 @@ const PsychThreadSchema = new mongoose.Schema({
   title: { type: String, default: 'Conversation', trim: true, maxlength: 80 },
   imported: { type: Boolean, default: false }, // seeded from V1 Memory docs
   messages: [MessageSchema],
+  pendingSystemChange: {
+    id: String, field: String, label: String, before: String, value: String,
+    version: Number, createdAt: Date,
+    status: { type: String, enum: ['pending', 'processing', 'applied', 'unavailable', 'dismissed'], default: 'pending' }
+  },
   lastMessageAt: { type: Date, default: Date.now },
   messageCount: { type: Number, default: 0 }
 }, { timestamps: true });

@@ -85,6 +85,7 @@
       <p class="k-voice-privacy">Your browser may send audio to its speech service. Review the text before sending.</p>
       <p class="k-voice-privacy">AI providers receive your message and attached image. Text filtering can miss sensitive details, and images are not filtered. <a href="/privacy#p4">Privacy</a></p>
       <div class="k-attachmeta" id="attach-meta" hidden></div>
+      <div id="system-proposal" class="k-card" hidden data-initial="<%= (mode === 'thread' && thread.pendingSystemChange && thread.pendingSystemChange.id && thread.pendingSystemChange.status === 'pending') ? JSON.stringify(thread.pendingSystemChange) : '' %>" style="margin-top:14px"></div>
       <div class="k-chatlog" id="chatlog" aria-live="polite">
         <div class="k-typing" id="typing" hidden>
           <span class="k-kanji k-kanji--sm">改</span>
@@ -173,6 +174,7 @@
     <p class="k-voice-privacy">Your browser may send audio to its speech service. Review the text before sending.</p>
       <p class="k-voice-privacy">AI providers receive your message and attached image. Text filtering can miss sensitive details, and images are not filtered. <a href="/privacy#p4">Privacy</a></p>
     <div class="k-attachmeta" id="attach-meta" hidden></div>
+      <div id="system-proposal" class="k-card" hidden data-initial="<%= (mode === 'thread' && thread.pendingSystemChange && thread.pendingSystemChange.id && thread.pendingSystemChange.status === 'pending') ? JSON.stringify(thread.pendingSystemChange) : '' %>" style="margin-top:14px"></div>
   </main>
 
   <% } %>
@@ -250,9 +252,48 @@
         return t;
       }
 
+      var proposalBox = document.getElementById('system-proposal');
+      function showProposal(proposal) {
+        if (!proposalBox) return;
+        proposalBox.replaceChildren();
+        proposalBox.hidden = !proposal;
+        if (!proposal) return;
+        var title = document.createElement('strong'); title.textContent = 'Review a suggested Trading System change'; proposalBox.appendChild(title);
+        function line(label, text) {
+          var p = document.createElement('p'); p.style.whiteSpace = 'pre-wrap';
+          var b = document.createElement('strong'); b.textContent = label; p.appendChild(b);
+          p.appendChild(document.createTextNode(text || '(not set)')); proposalBox.appendChild(p);
+        }
+        line('Field: ', proposal.label);
+        line('Currently: ', proposal.before);
+        line('Proposed replacement: ', proposal.value);
+        var info = document.createElement('p'); info.textContent = 'Nothing changes unless you confirm. You can edit your Trading System directly instead.'; proposalBox.appendChild(info);
+        ['confirm', 'dismiss'].forEach(function (action) {
+          var button = document.createElement('button'); button.type = 'button'; button.className = 'k-btn k-btn--ghost';
+          button.textContent = action === 'confirm' ? 'Confirm and save' : 'Not now';
+          button.addEventListener('click', function () {
+            proposalBox.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+            fetch('/kaizen-ai/t/' + encodeURIComponent(threadId) + '/system-change', {
+              method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ proposalId: proposal.id, action: action })
+            }).then(function (r) { return r.json(); }).then(function (data) {
+              proposalBox.replaceChildren();
+              var result = document.createElement('p');
+              result.textContent = data.error || (data.dismissed ? 'No change made.' : 'Your Trading System has been updated.');
+              proposalBox.appendChild(result);
+            }).catch(function () {
+              info.textContent = 'Could not confirm the result. Check your Trading System before retrying.';
+            });
+          });
+          proposalBox.appendChild(button);
+        });
+      }
+      try { if (proposalBox && proposalBox.dataset.initial) showProposal(JSON.parse(proposalBox.dataset.initial)); } catch (_) {}
+
       var busy = false;
       function send(payload) {
         busy = true;
+        showProposal(null);
         sendBtn.disabled = true;
         if (payload.message) addMsg('user', payload.message, !!payload.image);
         if (!payload.message && payload.image) addMsg('user', '(chart attached)', true);
@@ -309,6 +350,7 @@
             onDone: function (ev) {
               var complete = function () {
                 if (ev && ev.final != null && live) renderCoachParas(live, ev.final);
+                if (ev && ev.systemProposal) showProposal(ev.systemProposal);
                 finish();
               };
               if (erasing) pendingDone = complete; else complete();
@@ -330,6 +372,7 @@
                 threadId = data.threadId;
                 try { window.history.replaceState({}, '', '/kaizen-ai/t/' + encodeURIComponent(threadId)); } catch (_) {}
               }
+              if (data && data.systemProposal) showProposal(data.systemProposal);
               finish();
             }
           }).catch(function () {
@@ -350,6 +393,7 @@
             if (data.error) { addMsg('kaizen', data.error); return; }
             if (!threadId) { window.location = '/kaizen-ai/t/' + data.threadId; return; }
             addMsg('kaizen', data.reply);
+            if (data.systemProposal) showProposal(data.systemProposal);
           })
           .catch(function () {
             addMsg('kaizen', 'Connection dropped. Your message may have been saved. Check your conversations before retrying.');

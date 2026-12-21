@@ -74,7 +74,12 @@ function activeProvider() {
   return list.length ? list[0].name : null;
 }
 
-function modelFor(p) {
+function modelFor(p, opts = {}) {
+  if (opts.tier === 'weekly') {
+    const weeklyEnv = p.name.toUpperCase() + '_WEEKLY_MODEL';
+    if (process.env[weeklyEnv]) return process.env[weeklyEnv];
+    if (p.name === 'anthropic') return 'claude-sonnet-4-6';
+  }
   return process.env[p.modelEnv] || p.defaultModel;
 }
 
@@ -128,17 +133,26 @@ function sanitizeRequest(system, content, user, options = {}) {
 
 // ── Payload builders (one per provider) ────────────────────────────
 
-function anthropicPayload(system, norm, maxTokens, stream) {
+function anthropicPayload(system, norm, maxTokens, stream, opts = {}) {
   const content = [];
   for (const img of norm.images) {
     content.push({ type: 'image', source: { type: 'base64', media_type: img.mimeType, data: img.base64 } });
   }
   content.push({ type: 'text', text: norm.text || ' ' });
+  let systemBlocks = system;
+  const prefix = opts.cachePrefix;
+  // Cache only the static, app-authored prefix. Never include user-specific
+  // privacy markers, profile data, chat messages or images in the breakpoint.
+  if (process.env.ANTHROPIC_PROMPT_CACHE !== '0' && opts.trustedSystem && typeof prefix === 'string' && prefix.length && system.startsWith(prefix)) {
+    systemBlocks = [{ type: 'text', text: prefix, cache_control: { type: 'ephemeral' } }];
+    const tail = system.slice(prefix.length);
+    if (tail) systemBlocks.push({ type: 'text', text: tail });
+  }
   return JSON.stringify({
     model: null, // filled by caller
     max_tokens: maxTokens || 900,
     stream: !!stream,
-    system,
+    system: systemBlocks,
     messages: [{ role: 'user', content }]
   });
 }
@@ -230,10 +244,10 @@ function makeSSEParser(onData) {
 const adapters = {
   anthropic: {
     // Non-streaming call (streaming lives in streamAnthropic below).
-    async call(p, system, content, maxTokens) {
+    async call(p, system, content, maxTokens, opts = {}) {
       const norm = normalizeContent(content);
-      const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, false));
-      payload.model = modelFor(p);
+      const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, false, opts));
+      payload.model = modelFor(p, opts);
       const res = await postJSON(
         baseUrlFor(p) + '/v1/messages',
         { 'x-api-key': process.env[p.keyEnv], 'anthropic-version': '2023-06-01' },
@@ -274,13 +288,13 @@ function makeQueue() {
   };
 }
 
-function streamAnthropic(p, system, content, maxTokens, requireComplete, firstTokenMs) {
+function streamAnthropic(p, system, content, maxTokens, requireComplete, firstTokenMs, opts = {}) {
   const q = makeQueue();
   let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
-  const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, true));
-  payload.model = modelFor(p);
+  const payload = JSON.parse(anthropicPayload(system, norm, maxTokens, true, opts));
+  payload.model = modelFor(p, opts);
   const parser = makeSSEParser((data) => {
     if (data === '[DONE]') return;
     try {
@@ -310,13 +324,13 @@ function streamAnthropic(p, system, content, maxTokens, requireComplete, firstTo
   return q.drain();
 }
 
-function streamGemini(p, system, content, maxTokens, requireComplete, firstTokenMs) {
+function streamGemini(p, system, content, maxTokens, requireComplete, firstTokenMs, opts = {}) {
   const q = makeQueue();
   let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
   const payload = geminiPayload(system, norm, maxTokens);
-  const model = modelFor(p);
+  const model = modelFor(p, opts);
   const parser = makeSSEParser((data) => {
     if (data === '[DONE]') return;
     try {
@@ -353,13 +367,13 @@ function streamGemini(p, system, content, maxTokens, requireComplete, firstToken
   return q.drain();
 }
 
-function streamOpenRouter(p, system, content, maxTokens, requireComplete, firstTokenMs) {
+function streamOpenRouter(p, system, content, maxTokens, requireComplete, firstTokenMs, opts = {}) {
   const q = makeQueue();
   let gotText = false;
   let complete = false;
   const norm = normalizeContent(content);
   const payload = JSON.parse(openrouterPayload(system, norm, maxTokens, true));
-  payload.model = modelFor(p);
+  payload.model = modelFor(p, opts);
   const parser = makeSSEParser((data) => {
     if (data === '[DONE]') { complete = true; return; }
     try {
@@ -401,9 +415,9 @@ async function callLLM(system, content, opts = {}) {
   for (const p of list) {
     try {
       let response;
-      if (p.name === 'anthropic') response = await adapters.anthropic.call(p, system, content, opts.maxTokens);
-      else if (p.name === 'gemini') response = await callGemini(p, system, content, opts.maxTokens);
-      else response = await callOpenRouter(p, system, content, opts.maxTokens);
+      if (p.name === 'anthropic') response = await adapters.anthropic.call(p, system, content, opts.maxTokens, opts);
+      else if (p.name === 'gemini') response = await callGemini(p, system, content, opts.maxTokens, opts);
+      else response = await callOpenRouter(p, system, content, opts.maxTokens, opts);
       return request.privacy.restore(response);
     } catch (err) {
       providerAlerts.providerFailed(p.name, err);
@@ -413,10 +427,10 @@ async function callLLM(system, content, opts = {}) {
   throw lastErr || new Error('All providers failed');
 }
 
-async function callGemini(p, system, content, maxTokens) {
+async function callGemini(p, system, content, maxTokens, opts = {}) {
   const norm = normalizeContent(content);
   const res = await postJSON(
-    baseUrlFor(p) + '/v1beta/models/' + modelFor(p) + ':generateContent',
+    baseUrlFor(p) + '/v1beta/models/' + modelFor(p, opts) + ':generateContent',
     { 'x-goog-api-key': process.env[p.keyEnv] },
     geminiPayload(system, norm, maxTokens)
   );
@@ -429,10 +443,10 @@ async function callGemini(p, system, content, maxTokens) {
   return text;
 }
 
-async function callOpenRouter(p, system, content, maxTokens) {
+async function callOpenRouter(p, system, content, maxTokens, opts = {}) {
   const norm = normalizeContent(content);
   const payload = JSON.parse(openrouterPayload(system, norm, maxTokens, false));
-  payload.model = modelFor(p);
+  payload.model = modelFor(p, opts);
   const res = await postJSON(
     baseUrlFor(p) + '/api/v1/chat/completions',
     {
@@ -466,9 +480,9 @@ async function* streamLLM(system, content, opts = {}) {
     let received = false;
     const restorer = request.privacy.createRestorer();
     try {
-      const gen = p.name === 'anthropic' ? streamAnthropic(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs)
-        : p.name === 'gemini' ? streamGemini(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs)
-        : streamOpenRouter(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs);
+      const gen = p.name === 'anthropic' ? streamAnthropic(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs, opts)
+        : p.name === 'gemini' ? streamGemini(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs, opts)
+        : streamOpenRouter(p, system, content, opts.maxTokens, opts.requireComplete, opts.firstTokenMs, opts);
       for await (const chunk of gen) {
         received = true;
         const restored = restorer.push(chunk);

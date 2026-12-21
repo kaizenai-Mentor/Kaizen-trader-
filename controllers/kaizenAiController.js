@@ -7,6 +7,7 @@
  * MindState — so the coach's next reply connects them to the record.
  */
 const PsychThread = require('../models/PsychThread');
+const systemProposal = require('../services/systemChangeProposal');
 
 async function loadContext(userId) {
   const User = require('../models/User');
@@ -15,16 +16,24 @@ async function loadContext(userId) {
   const MindState = require('../models/MindState');
   const Goal = require('../models/Goal');
   const Memory = require('../models/Memory');
+  const ScoreSnapshot = require('../models/ScoreSnapshot');
+  const config = require('../config/coachPolicy');
   const user = await User.findById(userId);
   if (!user) return null;
-  const [sessions, system, mindState, goals, memories] = await Promise.all([
-    Journal.find({ userId }).sort({ createdAt: -1 }).limit(25).lean(),
+  const now = new Date();
+  const since = new Date(now.getTime() - config.patternWindowDays * 86400000);
+  const scoreSince = new Date(now.getTime() - config.scoreHistoryDays * 86400000);
+  const [sessions, system, mindState, goals, memories, historyCount, recentViolations, snapshots] = await Promise.all([
+    Journal.find({ userId, state: { $ne: 'PLANNED' } }).sort({ createdAt: -1 }).limit(25).lean(),
     TradingSystem.ensureForUser(user),
     MindState.ensureForUser(userId),
-    Goal.find({ userId, status: 'ACTIVE' }).lean().catch(() => []),
-    Memory.find({ userId }).sort({ createdAt: -1 }).limit(15).lean().catch(() => [])
+    Goal.find({ userId, status: 'ACTIVE' }).lean().catch(() => null),
+    Memory.find({ userId }).sort({ createdAt: -1 }).limit(15).lean().catch(() => null),
+    Journal.countDocuments({ userId, state: { $ne: 'PLANNED' } }).catch(() => null),
+    Journal.find({ userId, createdAt: { $gte: since }, state: { $ne: 'PLANNED' } }, { createdAt: 1, state: 1, violations: 1 }).sort({ createdAt: -1 }).limit(500).lean().catch(() => null),
+    ScoreSnapshot.find({ userId, computedAt: { $gte: scoreSince } }, { computedAt: 1, overall: 1, dimensions: 1 }).sort({ computedAt: -1 }).limit(200).lean().catch(() => null)
   ]);
-  return { user, sessions, system, mindState, goals, memories };
+  return { user, sessions, system, mindState, goals, memories, historyCount, recentViolations, snapshots, now };
 }
 
 // Context-aware openers from the trader's real situation.
@@ -34,9 +43,6 @@ function openersFor(sessions, system) {
   if (last && last.quickChecks &&
       Object.values(last.quickChecks).includes('NO')) {
     list.push('Want to review today\'s entry against your rules?');
-  }
-  if (system && system.version > 1) {
-    list.push('Your rules changed recently — want to pressure-test the new version?');
   }
   if (system && system.setups && system.setups.length) {
     list.push(`Quiz me on my rules`);
@@ -132,6 +138,8 @@ async function postAsk(req, res) {
       });
     }
 
+    // A new message replaces any undecided draft; it never approves a change.
+    if (thread.pendingSystemChange && thread.pendingSystemChange.status === 'pending') thread.pendingSystemChange.status = 'dismissed';
     thread.messages.push({
       role: 'user', text: message || '(chart attached)',
       hasImage: !!imageDataUrl, createdAt: new Date()
@@ -178,6 +186,7 @@ async function postAsk(req, res) {
 
       let full = '';
       let emitted = false;
+      let holdback = require('../services/llm').createTailHoldback(systemProposal.MARKER);
       const persist = async (visible) => {
         thread.messages.push({ role: 'kaizen', text: visible, createdAt: new Date() });
         thread.messageCount = thread.messages.length;
@@ -198,25 +207,34 @@ async function postAsk(req, res) {
         for await (const chunk of tradeCoach.streamConverse({
           user: ctx.user, system: ctx.system, sessions: ctx.sessions,
           mindState: ctx.mindState, goals: ctx.goals, memories: ctx.memories,
+          coachingData: { historyCount: ctx.historyCount, recentViolations: ctx.recentViolations, snapshots: ctx.snapshots, now: ctx.now },
           threadMessages: thread.messages.slice(0, -1),
-          userMessage: mode === 'quiz' ? 'Quiz me on my rules.' : message,
+          userMessage: message || (mode === 'quiz' ? 'Quiz me on my rules.' : ''),
           imageDataUrl, mode,
-          onReset: ({ retrying }) => { full = ''; emitted = false; send({ type: 'reset', retrying }); }
+          onReset: ({ retrying }) => { full = ''; emitted = false; holdback = require('../services/llm').createTailHoldback(systemProposal.MARKER); send({ type: 'reset', retrying }); }
         })) {
           const safeChunk = String(chunk || '').replace(/[*✳✱✢✦＊`]/g, '');
           full += safeChunk;
-          emitted = true;
-          send({ type: 'delta', text: safeChunk });
+          const safe = holdback.push(safeChunk);
+          if (safe) { emitted = true; send({ type: 'delta', text: safe }); }
         }
-        await persist(cleanText(full));
+        const tail = holdback.flush();
+        if (tail.rest) { emitted = true; send({ type: 'delta', text: tail.rest }); }
+        const split = systemProposal.splitProposal(full, ctx.system);
+        const psych = require('../services/psychCoach');
+        const stress = require('../services/coachContext').HEAVY_STRESS.test(message) || psych.CRISIS_RE.test(message) || psych.UNCLEAR_CRISIS_RE.test(message);
+        if (split.proposal && !stress) thread.pendingSystemChange = { ...split.proposal, status: 'pending' };
+        const visible = cleanText(split.reply);
+        await persist(visible);
         await capturePatterns();
-        send({ type: 'done', threadId: String(thread._id), messageCount: thread.messageCount, final: cleanText(full) });
+        send({ type: 'done', threadId: String(thread._id), messageCount: thread.messageCount, final: visible, systemProposal: !stress ? split.proposal : null });
       } catch (err) {
         console.error('KAIZEN AI stream error:', err.message);
         if (emitted) {
           try {
-            await persist(cleanText(full) || '…');
-            send({ type: 'done', threadId: String(thread._id), messageCount: thread.messageCount, partial: true, final: cleanText(full) || '…' });
+            const visible = cleanText(systemProposal.splitProposal(full, ctx.system).reply) || '…';
+            await persist(visible);
+            send({ type: 'done', threadId: String(thread._id), messageCount: thread.messageCount, partial: true, final: visible });
           } catch (e2) {
             send({ type: 'done', partial: true });
           }
@@ -227,14 +245,20 @@ async function postAsk(req, res) {
       return res.end();
     }
 
-    const { reply } = await tradeCoach.converse({
+    const result = await tradeCoach.converse({
       user: ctx.user, system: ctx.system, sessions: ctx.sessions,
       mindState: ctx.mindState, goals: ctx.goals, memories: ctx.memories,
+      coachingData: { historyCount: ctx.historyCount, recentViolations: ctx.recentViolations, snapshots: ctx.snapshots, now: ctx.now },
       threadMessages: thread.messages.slice(0, -1),
-      userMessage: mode === 'quiz' ? 'Quiz me on my rules.' : message,
+      userMessage: message || (mode === 'quiz' ? 'Quiz me on my rules.' : ''),
       imageDataUrl, mode
     });
 
+    const split = systemProposal.splitProposal(result.reply, ctx.system);
+    const psych = require('../services/psychCoach');
+    const stress = require('../services/coachContext').HEAVY_STRESS.test(message) || psych.CRISIS_RE.test(message) || psych.UNCLEAR_CRISIS_RE.test(message);
+    if (split.proposal && !stress) thread.pendingSystemChange = { ...split.proposal, status: 'pending' };
+    const reply = cleanText(split.reply);
     thread.messages.push({ role: 'kaizen', text: reply, createdAt: new Date() });
     thread.messageCount = thread.messages.length;
     thread.lastMessageAt = new Date();
@@ -257,7 +281,8 @@ async function postAsk(req, res) {
       reply,
       threadId: thread._id,
       title: thread.title,
-      messageCount: thread.messageCount
+      messageCount: thread.messageCount,
+      systemProposal: !stress ? split.proposal : null
     });
   } catch (err) {
     console.error('KAIZEN AI ask error:', err.message);
@@ -265,4 +290,22 @@ async function postAsk(req, res) {
   }
 }
 
-module.exports = { getIndex, getThread, postAsk };
+async function systemChange(req, res) {
+  if (!req.is('application/json') || req.get('sec-fetch-site') === 'cross-site') return res.status(403).json({ error: 'Invalid request.' });
+  const userId = req.session.user.id;
+  const { proposalId, action } = req.body || {};
+  if (!require('mongoose').isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid conversation.' });
+  if (action === 'dismiss') {
+    try {
+      const result = await PsychThread.updateOne({ _id: req.params.id, userId, 'pendingSystemChange.id': proposalId, 'pendingSystemChange.status': 'pending' }, { $set: { 'pendingSystemChange.status': 'dismissed' } });
+      return result.modifiedCount ? res.json({ dismissed: true }) : res.status(409).json({ error: 'That proposal is no longer available.' });
+    } catch (_) { return res.status(500).json({ error: 'Could not dismiss this proposal.' }); }
+  }
+  if (action !== 'confirm') return res.status(400).json({ error: 'Choose confirm or dismiss.' });
+  try {
+    const result = await systemProposal.confirmProposal({ Thread: PsychThread, TradingSystem: require('../models/TradingSystem'), userId, threadId: req.params.id, proposalId });
+    return result.status === 200 ? res.json({ saved: true }) : res.status(result.status).json({ error: result.error });
+  } catch (_) { return res.status(500).json({ error: 'Could not save. Please check your Trading System.' }); }
+}
+
+module.exports = { getIndex, getThread, postAsk, systemChange };

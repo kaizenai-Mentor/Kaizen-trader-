@@ -73,11 +73,10 @@ test('trade coach integrates trade and emotional context without routing away', 
   assert.match(prompt, /Never predict price/);
 });
 
-test('weekly view renders the proposals section (the merged Improve page)', () => {
+test('weekly view does not show legacy recommendations built on inferred compliance', () => {
   const view = read('views/weekly-summary.ejs');
-  assert.match(view, /t\('improve\.h1'\)/);
-  assert.match(view, /t\('improve\.proposal'\)/);
-  assert.match(view, /rec\.items/);
+  assert.doesNotMatch(view, /rec\.items/);
+  assert.doesNotMatch(read('controllers/weeklyController.js'), /improveCoach\.recommend/);
 });
 
 // ── Second pass (owner directive, 20 Oct 2026 PM): the weekly review
@@ -92,7 +91,8 @@ test('every weekly card and the header carry the week dates', () => {
   const view = read('views/weekly-summary.ejs');
   assert.match(view, /t\('wk\.weekOf'\)\s*%>\s*<%= dateRange %>/, 'header week-of line');
   const chips = (view.match(/<%= dateRange %>/g) || []).length;
-  assert.ok(chips >= 7, 'expected a date chip on every card, found ' + chips);
+  assert.ok(chips >= 5, 'expected date chips for weekly-window cards, found ' + chips);
+  assert.match(view, /move\.comparedAt/, 'historical score comparisons get their actual date');
 });
 
 test('proposals no longer greet with a doubled "My proposal:"', () => {
@@ -115,7 +115,6 @@ test('proposals no longer greet with a doubled "My proposal:"', () => {
 //    reputation counts the right field. ──
 test('templates never glue labels to their numbers', () => {
   const glueSites = [
-    ['views/weekly-summary.ejs', /<%= stats\.compliant %> <%= t\('wk\.of'\)%>|<%= stats\.compliant %> <%= t\('wk\.of'\) %> <%= stats\.checked %>/],
     ['views/weekly-summary.ejs', /<%= stats\.loopCompleted %> <%= t\('wk\.throughLoop'\)/],
     ['views/dashboard.ejs', /<%= totalSessions %> <%= t\('word\.session'\)/],
     ['views/dashboard.ejs', /<%= badgeCount %> <%= t\('word\.milestone'\)/],
@@ -140,7 +139,7 @@ test('reputation counts sessions with the real Journal field', () => {
 test('a week runs Sunday to Saturday', () => {
   const src = read('controllers/weeklyController.js');
   assert.match(src, /now\.getDate\(\) - now\.getDay\(\)/, 'backs up to Sunday');
-  assert.match(src, /\$gte: weekStart, \$lt: weekEnd/, 'bounded Sun–Sat window');
+  assert.match(src, /\$gte: weekStart, \$lt: new Date\(Math\.min\(weekEnd\.getTime\(\), now\.getTime\(\) \+ 1\)\)/, 'bounded Sun–Sat window without future records');
   assert.match(src, /weekStart\.getDate\(\) \+ 6/, 'Saturday endpoint for display');
 });
 
@@ -169,51 +168,28 @@ test('KAIZEN replies never ship asterisks', () => {
   const coach = read('services/tradeCoach.js');
   assert.match(coach, /reply: cleanText\(raw\)/, 'LLM reply cleaned at the source');
   const ctrl = read('controllers/kaizenAiController.js');
-  assert.match(ctrl, /persist\(cleanText\(full\)\)/, 'stream persisted clean');
-  assert.match(ctrl, /final: cleanText\(full\)/, 'clean final sent to the browser');
+  assert.match(ctrl, /const visible = cleanText\(split\.reply\)/, 'stream proposal is stripped and reply cleaned');
+  assert.match(ctrl, /final: visible/, 'clean final sent to the browser');
   assert.match(ctrl, /m\.role === 'kaizen' \? Object\.assign\(\{\}, m, \{ text: cleanText\(m\.text\) \}\)/,
     'stored threads cleaned on render');
   const view = read('views/kaizen-ai.ejs');
   assert.match(view, /ev\.final != null && live/, 'live bubble swaps to the clean final');
 });
 
-// ── Fourth pass (owner feedback on My Goals, 21 Oct 2026): journaling
-//    feedback replaces log-progress, adapt is gone, daily reminder. ──
-test('goal detail = guidance + journaling feedback + status, no adapt', () => {
+// Goal feedback was retired; historical notes remain visible.
+test('goal detail uses journal guidance without a daily feedback form', () => {
   const view = read('views/goal-detail.ejs');
-  assert.ok(/\/goals\/<%= goal\._id %>\/feedback/.test(view), 'feedback form action');
-  assert.match(view, /textarea name="note"/, 'journaling-style textarea');
-  assert.ok(!/\/adapt/.test(view), 'adapt card still on the page');
-  assert.ok(!/\/log/.test(view), 'old log form still on the page');
-  const ctrl = read('controllers/goalsController.js');
-  assert.match(ctrl, /postFeedback/);
-  assert.ok(!/postAdapt/.test(ctrl), 'postAdapt removed');
-  assert.ok(!/async function postLog/.test(ctrl), 'postLog renamed');
-  const srv = read('server.js');
-  assert.ok(/\/goals\/:id\/feedback/.test(srv), 'feedback route');
-  assert.ok(!/\/goals\/:id\/adapt/.test(srv), 'adapt route removed');
-  assert.ok(!/\/goals\/:id\/log\b/.test(srv), 'log route removed');
-  const en = require('../config/locales').dictionaries.en;
-  assert.strictEqual(en['goals.feedback'], 'Daily feedback');
-  assert.strictEqual(en['goals.adapt'], undefined, 'stale adapt key');
-  assert.strictEqual(en['goals.log'], undefined, 'stale log key');
-  assert.strictEqual(en['goals.statusCard'], 'Status');
+  assert.doesNotMatch(view, /\/goals\/<%= goal\._id %>\/feedback/);
+  assert.match(view, /Earlier goal notes/);
+  assert.match(view, /Your guidance/);
+  assert.match(view, /Goal status/);
+  assert.match(read('controllers/goalsController.js'), /status\(410\)/);
 });
 
-test('daily reminder: cockpit strip + goals-list chip from one due rule', () => {
-  const dash = read('views/dashboard.ejs');
-  assert.match(dash, /typeof goalsDue !== 'undefined' && goalsDue && goalsDue\.length/, 'cockpit strip guarded');
-  assert.match(dash, /dash\.feedbackDue/);
-  const goals = read('views/goals.ejs');
-  assert.match(goals, /g\.dueToday/, 'per-goal due chip');
-  assert.match(goals, /goals\.feedbackDue/);
-  const ctrl = read('controllers/goalsController.js');
-  assert.match(ctrl, /dueToday: goalCoach\.feedbackDueToday\(g\)/, 'list reads the shared rule');
-  const dashCtrl = read('controllers/dashboardController.js');
-  assert.match(dashCtrl, /goalCoach\.feedbackDueToday\(g\)/, 'cockpit reads the shared rule');
-  const en = require('../config/locales').dictionaries.en;
-  assert.ok(en['dash.feedbackDue'] && en['dash.feedbackDueSub'], 'reminder copy');
-  assert.ok(en['goals.loggedToday'] && en['goals.feedbackDue'], 'list chip copy');
+test('dashboard and goal list do not show daily feedback reminders', () => {
+  assert.doesNotMatch(read('views/dashboard.ejs'), /goalsDue|dash\.feedbackDue/);
+  assert.doesNotMatch(read('views/goals.ejs'), /g\.dueToday|goals\.feedbackDue/);
+  assert.doesNotMatch(read('controllers/dashboardController.js'), /goalCoach\.feedbackDueToday/);
 });
 
 // ── Fifth pass (owner product philosophy, 21 Oct 2026):
@@ -241,23 +217,14 @@ test('session detail renders the 5-part conversational coaching review', () => {
   assert.strictEqual(en['detail.yourNextImprovement'], 'Your next improvement');
 });
 
-test('My Goals renders the pre-session coach meeting layout', () => {
+test('My Goals presents guidance without daily feedback', () => {
   const detail = read('views/goal-detail.ejs');
   const list = read('views/goals.ejs');
-  for (const key of [
-    'goals.yourGoal',
-    'goals.whatDoingWell',
-    'goals.biggestObstacle',
-    'goals.todaysFocus'
-  ]) {
-    assert.ok(detail.includes(key), 'goal-detail missing ' + key);
-    assert.ok(list.includes(key), 'goals list missing ' + key);
-  }
-  const en = require('../config/locales').dictionaries.en;
-  assert.strictEqual(en['goals.yourGoal'], 'Your Goal');
-  assert.strictEqual(en['goals.whatDoingWell'], "What you're doing well");
-  assert.strictEqual(en['goals.biggestObstacle'], 'Your biggest obstacle');
-  assert.strictEqual(en['goals.todaysFocus'], "Today's focus");
+  assert.match(detail, /Your guidance/);
+  assert.match(detail, /WHAT KAIZEN NOTICED/);
+  assert.match(detail, /YOUR NEXT STEP/);
+  assert.match(list, /Set a goal/);
+  assert.doesNotMatch(detail, /name="note"/);
 });
 
 test('Weekly Review surfaces emotional themes & discipline trends alongside compliance and progress', () => {
@@ -267,3 +234,13 @@ test('Weekly Review surfaces emotional themes & discipline trends alongside comp
   assert.match(ctrl, /themes:\s*\(mindState && mindState\.themes\)/, 'weekly controller passes themes');
 });
 
+
+test('trader-facing settings and navigation call it Trading System without version numbering', () => {
+  const en = require('../config/locales').dictionaries.en;
+  assert.strictEqual(en['nav.system'], 'Trading System');
+  assert.strictEqual(en['ts.h1'], 'Trading System');
+  assert.strictEqual(en['dash.systemV'], 'Trading System');
+  for (const name of ['views/trading-system.ejs', 'views/dashboard.ejs', 'views/kaizen-ai.ejs', 'views/help.ejs']) {
+    assert.doesNotMatch(read(name), /Trading System version|Trading System Version|system\.version|systemVersion/);
+  }
+});

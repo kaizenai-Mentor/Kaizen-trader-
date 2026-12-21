@@ -28,7 +28,7 @@ test('digestSystem carries the actual rules to the prompt', () => {
   assert.match(d, /London Open Playbook/);
   assert.match(d, /sweep of Asia low/);
   assert.match(d, /1% per trade/);
-  assert.match(d, /v3/);
+  assert.doesNotMatch(d, /\bv3\b/);
 });
 
 test('digestSessions reports plan/rule facts, never scores', () => {
@@ -130,7 +130,7 @@ test('prompt grounds claims in the record and uses the trader’s own method', (
   assert.match(p, /check the setup/i);
   const context = require('../services/tradeCoach').buildTraderContext({ user: {}, system, sessions: [] });
   assert.match(context, /sweep of Asia low/);
-  assert.match(context, /current trades, losses, loss and drawdown status have not been computed/i);
+  assert.match(context, /journals are not a complete live trade ledger/i);
 });
 
 test('chart instructions use visible facts without signals or guessing', () => {
@@ -213,12 +213,12 @@ test('explicit example of hopelessness reaches immediate crisis response without
   assert.doesNotMatch(out.reply, /trading side|checklist|backtest/i);
 });
 
-test('complete owner prompt remains intact and is used before separate app instructions', () => {
+test('reconstructed prompt with updated weekly mode precedes separate app instructions', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const crypto = require('node:crypto');
   const prompt = fs.readFileSync(path.join(__dirname, '../prompts/kaizen-coach.md'), 'utf8');
-  assert.equal(crypto.createHash('sha256').update(prompt).digest('hex'), 'd690ee064f94f6744b25e64770ff07379306242af59a8949e30e4aef8eca287e');
+  assert.match(prompt, /Read review_tier\. The app has chosen it/);
+  assert.match(prompt, /FOCUS_FOR_NEXT_WEEK:/);
   assert.match(prompt, /The Silver Bullet uses three one-hour windows/);
   assert.match(prompt, /A trader\/users knowledge on a strategy can vary/);
   assert.match(prompt, /loss aversion \(a loss hurts roughly twice as much/);

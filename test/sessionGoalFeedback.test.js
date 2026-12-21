@@ -32,9 +32,15 @@ function fakeModel(goals) {
 }
 
 test('only relevant reported evidence is used; inferred or missing risk is not a pass', () => {
-  assert.equal(feedbackForSession({ metric: 'RISK_LIMIT' }, session, [session], now), null);
-  assert.equal(feedbackForSession({ metric: 'CUSTOM' }, session, [session], now), null);
-  assert.equal(feedbackForSession({ metric: 'RULE_COMPLIANCE' }, { ...session, sessionType: 'STUDY' }, [session], now), null);
+  const riskContext = feedbackForSession({ metric: 'RISK_LIMIT' }, session, [session], now);
+  assert.equal(riskContext.compliant, null);
+  assert.match(riskContext.note, /relevance to this goal has not been assessed/);
+  const custom = feedbackForSession({ metric: 'CUSTOM' }, session, [session], now);
+  assert.match(custom.note, /relevance to this goal has not been assessed/);
+  assert.equal(custom.value, null);
+  const study = feedbackForSession({ metric: 'RULE_COMPLIANCE' }, { ...session, sessionType: 'STUDY' }, [session], now);
+  assert.equal(study.compliant, null);
+  assert.doesNotMatch(study.note, /followed plan yes/);
   const rule = feedbackForSession({ metric: 'RULE_COMPLIANCE' }, session, [session], now);
   assert.match(rule.note, /followed plan yes/);
   assert.match(rule.note, /I waited before the buy\./);
@@ -42,7 +48,7 @@ test('only relevant reported evidence is used; inferred or missing risk is not a
   assert.equal(rule.value, null);
   const risk = feedbackForSession({ metric: 'RISK_LIMIT' }, { ...session, reportedChecks: { respectedRisk: 'NO' } }, [session], now);
   assert.match(risk.note, /did not respect risk/);
-  assert.equal(risk.compliant, false);
+  assert.equal(risk.compliant, null);
   const mentioned = feedbackForSession({ metric: 'RISK_LIMIT' }, { ...session, notes: 'I reduced my risk.', reportedChecks: {} }, [session], now);
   assert.match(mentioned.note, /no risk-check verdict recorded/);
   assert.equal(mentioned.compliant, null);
@@ -60,7 +66,8 @@ test('record, reflect and retry update one entry; manual and other users remain 
   await sync(session);
   assert.equal(goals[0].progressLog.length, 2);
   assert.equal(feedbackDueToday(goals[0], now), false);
-  assert.equal(goals[1].progressLog.length, 0);
+  assert.equal(goals[1].progressLog.length, 1);
+  assert.equal(goals[1].progressLog[0].compliant, null);
   const reflected = { ...session, state: 'REFLECTED', reflection: { learned: 'Wait for the close' } };
   await Promise.all([sync(reflected), sync(reflected), sync(session)]);
   await sync(session); // delayed record must not overwrite reflection
@@ -74,7 +81,7 @@ test('record, reflect and retry update one entry; manual and other users remain 
 
 test('session and journal goals accept study sessions; planned sessions cannot sync', async () => {
   const study = { ...session, sessionType: 'STUDY' };
-  assert.equal(feedbackForSession({ metric: 'SESSIONS_PER_WEEK' }, study, [study], now).value, 1);
-  assert.equal(feedbackForSession({ metric: 'JOURNAL_STREAK' }, study, [study], now).value, 1);
+  assert.equal(feedbackForSession({ metric: 'SESSIONS_PER_WEEK' }, study, [study], now).value, null);
+  assert.equal(feedbackForSession({ metric: 'JOURNAL_STREAK' }, study, [study], now).value, null);
   assert.equal(feedbackForSession({ metric: 'JOURNAL_STREAK' }, { ...study, state: 'PLANNED' }, [study], now), null);
 });

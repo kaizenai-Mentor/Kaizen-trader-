@@ -41,6 +41,21 @@ const UserSchema = new mongoose.Schema({
     code: { type: String, default: null },
     expiresAt: { type: Date, default: null }
   },
+  // Optional, trader-provided coaching profile. Unknown is null/empty, not zero.
+  method: { type: String, default: '', maxlength: 160 },
+  methodDetails: {
+    timeZone: { type: String, default: '', maxlength: 120 },
+    stopRule: { type: String, default: '', maxlength: 2000 },
+    maxTradesPerSession: { type: Number, default: null, min: 1, validate: v => v == null || Number.isInteger(v) }
+  },
+  country: { type: String, default: '', enum: ['', 'NG'] },
+  limits: {
+    maxTradesPerDay: { type: Number, default: null, min: 1, validate: v => v == null || Number.isInteger(v) },
+    maxLossesPerDay: { type: Number, default: null, min: 1, validate: v => v == null || Number.isInteger(v) },
+    dailyLossLimit: { type: Number, default: null, min: 0.01, max: 100 },
+    maxDrawdown: { type: Number, default: null, min: 0.01, max: 100 },
+    riskPerTrade: { type: Number, default: null, min: 0.01, max: 100 }
+  },
   tradingStyle: {
     riskPerTrade: { type: String, default: '' },
     dailyDrawdown: { type: String, default: '' },
