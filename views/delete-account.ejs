@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="<%= lang %>">
+<head>
+  <%- include('partials/head') %>
+  <title>Delete account — KAIZEN</title>
+</head>
+<body class="app-page">
+  <%- include('partials/navbar') %>
+  <main class="app-main" style="max-width:720px;">
+    <section class="k-card" style="padding:28px;">
+      <h1 style="margin-bottom:16px;">Delete account</h1>
+      <p style="line-height:1.7;margin-bottom:12px;">This removes your account and known account-linked records from the active database, including journal sessions, goals, coaching conversations, memories, Trading System, scores, and connected-wallet records.</p>
+      <p style="line-height:1.7;margin-bottom:12px;">It cannot remove blockchain records, copies held by external services or backups. Separately collected information, such as a beta signup, may remain. Sign out of other devices and wait for any activity to finish before continuing. Other sessions will be rejected on their next request after the account is removed, but their stored session data may remain until expiry. For assistance with other retained information, <a href="/support">contact support</a>.</p>
+      <% if (error) { %>
+        <p role="alert" style="color:var(--red);margin-bottom:16px;"><%= error %></p>
+        <a href="/auth/delete-account" class="btn-outline">Return to confirmation</a>
+      <% } else { %>
+        <p style="line-height:1.7;margin-bottom:16px;"><strong>This cannot be undone.</strong> Type DELETE to confirm.</p>
+        <form action="/auth/delete-account" method="POST">
+          <input type="hidden" name="deleteToken" value="<%= deleteToken %>">
+          <label for="delete-confirmation">Confirmation</label>
+          <input id="delete-confirmation" class="form-input" name="confirmation" autocomplete="off" required pattern="DELETE" style="margin:8px 0 16px;">
+          <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <button type="submit" class="btn-outline" style="color:var(--red);border-color:var(--red);">Permanently delete account</button>
+            <a href="/dashboard" class="btn-outline">Cancel</a>
+          </div>
+        </form>
+      <% } %>
+    </section>
+  </main>
+  <%- include('partials/footer') %>
+  <script src="/js/app.js"></script>
+  <script>if (window.feather) feather.replace();</script>
+</body>
+</html>

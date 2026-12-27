@@ -270,21 +270,43 @@ const changePassword = async (req, res) => {
   }
 };
 
+// GET /auth/delete-account: an explicit confirmation page, protected by a
+// session-bound CSRF token. Never perform deletion on a GET request.
+const getDeleteAccount = (req, res) => {
+  const crypto = require('crypto');
+  const token = crypto.randomBytes(32).toString('hex');
+  req.session.deleteAccountToken = token;
+  res.set('Cache-Control', 'no-store');
+  res.render('delete-account', { deleteToken: token, error: null });
+};
+
 // POST /auth/delete-account
 const deleteAccount = async (req, res) => {
+  const crypto = require('crypto');
+  const saved = req.session.deleteAccountToken;
+  const supplied = req.body && req.body.deleteToken;
+  const validToken = typeof saved === 'string' && typeof supplied === 'string' &&
+    /^[0-9a-f]{64}$/.test(saved) && /^[0-9a-f]{64}$/.test(supplied) &&
+    crypto.timingSafeEqual(Buffer.from(saved, 'hex'), Buffer.from(supplied, 'hex'));
+  if (!validToken || !req.body || req.body.confirmation !== 'DELETE') {
+    return res.status(400).send('Confirmation expired or was incomplete. Return to the account deletion page and try again.');
+  }
+  delete req.session.deleteAccountToken;
   try {
-    const userId = req.session.user.id;
-    const Journal = require('../models/Journal');
-
-    await User.findByIdAndDelete(userId);
-    await Journal.deleteMany({ userId });
-
-    req.session.destroy();
-    res.redirect('/?deleted=true');
-
+    await require('../services/accountDeletion').deleteAccountData(req.session.user.id);
+    return req.session.destroy(err => {
+      if (err) console.error('Account deletion: session cleanup failed');
+      res.clearCookie('connect.sid');
+      return res.redirect('/?deleted=true');
+    });
   } catch (error) {
-    console.error('Delete account error:', error);
-    res.redirect('/dashboard');
+    console.error('Account deletion did not finish:', error.message);
+    // Some user-owned records may already have been deleted; the account is
+    // removed last so the user can normally retry or contact support.
+    return res.status(500).render('delete-account', {
+      deleteToken: null,
+      error: 'Deletion did not finish. Some data may already have been removed. Return to this page to retry or contact support.'
+    });
   }
 };
 
@@ -300,5 +322,6 @@ module.exports = {
   postLogin,
   logout,
   changePassword,
+  getDeleteAccount,
   deleteAccount
 };

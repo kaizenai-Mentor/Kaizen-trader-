@@ -2,11 +2,11 @@
  * KAIZEN Mobile App Service Worker (PWA + Capacitor Shell Cache)
  * Network-first for dynamic pages/API, cache-fallback for core static assets.
  */
-const CACHE_NAME = 'kaizen-mobile-v11';
+const CACHE_NAME = 'kaizen-mobile-v13';
 const STATIC_ASSETS = [
   '/',
   '/dashboard',
-  '/css/style.css?v=8',
+  '/css/style.css?v=10',
   '/js/feather.min.js',
   '/js/app.js',
   '/js/app.js?v=8',
@@ -47,6 +47,13 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Account-deletion confirmations contain a session-bound token. Never cache
+  // them, serve a stale copy offline, or substitute another page on failure.
+  if (url.pathname === '/auth/delete-account') {
+    event.respondWith(fetch(req));
+    return;
+  }
 
   // Static assets: stale-while-revalidate
   if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/') || url.pathname.startsWith('/images/')) {

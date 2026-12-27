@@ -3425,6 +3425,9 @@ select.k-input, select.form-input {
    Threads, mind-state panel, chat log, composer. Mobile-first.
    ══════════════════════════════════════════════════════════════ */
 .k-flow--wide { max-width: 860px; }
+/* Give the coaching and review workspaces the same desktop room as the
+   wider app pages, while preserving the existing mobile gutters. */
+.k-workspace-wide { width: 100%; max-width: 1200px; box-sizing: border-box; }
 
 /* Aligned KAIZEN AI stack & cards */
 .k-ai-stack {
