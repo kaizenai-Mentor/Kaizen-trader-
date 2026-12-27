@@ -147,6 +147,9 @@ const postOnboardingRules = async (req, res) => {
     const system = await TradingSystem.ensureForUser(user);
 
     const b = req.body;
+    let coachProfile;
+    try { if (b.coachProfileForm === '1') coachProfile = require('../services/coachProfile').fromForm(b); }
+    catch (err) { return res.status(400).render('register', { error: err.message, step: 'rules', query: {}, formDraft: b }); }
     const lines = t => String(t || '').split('\n').map(s => s.trim()).filter(Boolean);
     const chosenMarket = (b.markets === 'CUSTOM' || b.markets === 'Multiple markets') && b.customMarkets
       ? String(b.customMarkets).trim()
@@ -159,6 +162,8 @@ const postOnboardingRules = async (req, res) => {
     if (tradingHours) system.tradingHours = tradingHours.slice(0, 200);
     system.setups = lines(b.setups).map(name => ({ name }));
     if (b.entryRules) system.entryRules = b.entryRules.trim();
+    if (b.exitRules) system.exitRules = String(b.exitRules).trim().slice(0, 2000);
+    if (b.noTradeConditions) system.noTradeConditions = lines(b.noTradeConditions).slice(0, 50);
     system.riskRules = {
       ...system.riskRules,
       riskPerTrade: (b.riskPerTrade || '').trim(),
@@ -166,6 +171,7 @@ const postOnboardingRules = async (req, res) => {
       dailyDrawdown: (b.dailyDrawdown || '').trim()
     };
 
+    if (coachProfile) { Object.assign(user, coachProfile); await user.save(); }
     await system.saveAsNewVersion('First system — built during onboarding.');
     return res.redirect('/dashboard/sessions/new');
   } catch (error) {

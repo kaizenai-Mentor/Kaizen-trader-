@@ -115,7 +115,7 @@ test('callLLM and streamLLM work end-to-end against the Gemini-shaped API', asyn
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
-      assert.match(req.url, /^\/v1beta\/models\/gemini-2.5-flash/);
+      assert.match(req.url, /^\/v1beta\/models\/gemini-3.1-flash-lite/);
       const payload = JSON.parse(body);
       assert.strictEqual(payload.systemInstruction.parts[0].text, 'SYS');
       if (req.url.includes(':generateContent')) {

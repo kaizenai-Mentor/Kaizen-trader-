@@ -37,7 +37,8 @@ function setup({ supported = true, secure = true } = {}) {
   const a = control('notes');
   const b = control('learned');
   const elements = { notes: a.target, 'notes-status': a.status, learned: b.target, 'learned-status': b.status };
-  const document = { documentElement: { lang: 'en' }, getElementById(id) { return elements[id]; }, querySelectorAll() { return [a.button, b.button]; } };
+  const languages = { notes: { value: '', disabled: false }, learned: { value: '', disabled: false } };
+  const document = { documentElement: { lang: 'en' }, getElementById(id) { return elements[id]; }, querySelector(selector) { const m = selector.match(/data-voice-language="([^"]+)/); return m ? languages[m[1]] : null; }, querySelectorAll() { return [a.button, b.button]; } };
   const timers = new Map();
   let timerId = 0;
   const window = {
@@ -49,7 +50,7 @@ function setup({ supported = true, secure = true } = {}) {
 
   if (supported) window.webkitSpeechRecognition = MockRecognition;
   vm.runInNewContext(source, { window, document, Event: FakeEvent });
-  return { a, b, form, window, timers, flushTimer, get recognition() { return recognition; } };
+  return { a, b, languages, form, window, timers, flushTimer, get recognition() { return recognition; } };
 }
 
 test('unsupported or insecure environments explain the fallback without disabling typing', () => {
@@ -221,4 +222,32 @@ test('recognition with no returned words tells the user to check microphone and 
   env.flushTimer();
   assert.match(env.a.status.textContent, /No words received yet/);
   env.a.button.click(); env.recognition.onend();
+});
+
+
+test('dictation uses the selected regional language through restarts', () => {
+  const env = setup();
+  env.languages.notes.value = 'en-NG';
+  env.a.button.click();
+  assert.equal(env.recognition.lang, 'en-NG');
+  assert.equal(env.languages.notes.disabled, true);
+  env.recognition.onend(); env.flushTimer();
+  assert.equal(env.recognition.lang, 'en-NG');
+  env.a.button.click(); env.recognition.onend();
+  assert.equal(env.languages.notes.disabled, false);
+});
+
+
+test('a stalled stop preserves provisional speech and unlocks the form', () => {
+  const env = setup(); env.a.button.click();
+  const recognition = env.recognition;
+  const provisional = [{ transcript: 'I closed early' }]; provisional.isFinal = false;
+  recognition.onresult({ resultIndex: 0, results: [provisional] });
+  env.a.button.click(); env.flushTimer();
+  assert.equal(recognition.aborted, true);
+  assert.equal(env.a.target.value, 'Existing text I closed early');
+  assert.equal(env.window.kaizenVoice.canSubmit('notes'), true);
+  assert.match(env.a.status.textContent, /provisional/);
+  recognition.onend();
+  assert.equal(env.a.target.value, 'Existing text I closed early');
 });

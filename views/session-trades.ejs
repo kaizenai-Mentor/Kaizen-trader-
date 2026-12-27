@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="<%= lang %>">
+<head><%- include('partials/head') %><title>Journal trade results</title></head>
+<body class="app-page">
+<%- include('partials/navbar') %>
+<main class="k-flow k-flow--wide">
+  <div class="k-eyebrow">Your journal</div>
+  <h1 class="k-page-h1">Individual trade results</h1>
+  <p class="k-page-sub">These previously recorded trades are your own records, not broker-verified results.</p>
+  <p class="k-fieldhint">Only live-money trades are used for performance summaries; those summaries may be sent to your configured AI provider for chat and weekly coaching. Demo trades are saved separately. Summaries cover recorded trades only; missing or duplicate entries can change the picture. Multiple currencies are not combined. <a href="/privacy#p4">Privacy</a></p>
+  <p><a href="/dashboard/sessions/<%= session._id %>">← Back to session</a></p>
+  <% if (trades.length) { %>
+    <section class="k-card" style="margin:20px 0;">
+      <h2 class="k-panel-title">Trades in this session</h2>
+      <% trades.forEach(function(trade) { %>
+        <div style="border-top:1px solid var(--border);padding:14px 0;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+          <div>
+            <strong><%= trade.instrument || 'Trade' %></strong> · <%= trade.environment === 'live' ? 'Live money' : 'Demo' %><br>
+            <span><%= trade.currency %> <%= trade.pnl %> net · <%= trade.closedLocal.replace('T', ' ') %> <%= trade.offsetLabel %></span><br>
+            <span class="k-fieldhint">Initial risk: <%= trade.risk ? trade.currency + ' ' + trade.risk : 'not provided' %> · Plan: <%= trade.ruleTag === 'followed' ? 'followed' : trade.ruleTag === 'broke' ? 'rule broken' : 'not sure' %></span>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center;">
+            <form method="POST" action="/dashboard/sessions/<%= session._id %>/trades/<%= trade.id %>/delete" onsubmit="return confirm('Remove this trade entry?');"><button type="submit" class="k-btn k-btn-sm">Remove</button></form>
+          </div>
+        </div>
+      <% }); %>
+    </section>
+  <% } %>
+  <% if (!trades.length) { %><p class="k-fieldhint">There are no individual trade entries in this session.</p><% } %>
+</main>
+<%- include('partials/footer') %><script src="/js/app.js"></script>
+</body>
+</html>

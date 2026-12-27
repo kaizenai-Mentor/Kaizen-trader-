@@ -303,6 +303,11 @@ app.post('/kaizen-ai/ask', (req, res) => {
   kaizenAiController.postAsk(req, res);
 });
 
+app.post('/kaizen-ai/t/:id/system-change', (req, res) => {
+  if (!req.session.user) return res.status(401).json({ error: 'Not logged in.' });
+  return kaizenAiController.systemChange(req, res);
+});
+
 // Psychology and Improve are NO LONGER separate destinations (owner
 // directive 20 Oct 2026 — the merges): the mind lives inside KAIZEN AI
 // (one conversation, five layers) and the proposals live inside the
@@ -333,7 +338,7 @@ app.get('/goals/:id', (req, res) => {
   goalsController.getDetail(req, res);
 });
 app.post('/goals/:id/feedback', (req, res) => {
-  // Wrap in session check
+  if (!req.session.user) return res.redirect('/auth/login');
   goalsController.postFeedback(req, res);
 });
 app.post('/goals/:id/status', (req, res) => {

@@ -25,14 +25,22 @@ const i18n = require('../config/locales');
 
 
 // ── Crisis language (checked before anything else) ───────────────
-const CRISIS_RE = /suicid|kill(ing)? myself|end(ing)? (it all|my life)|self.?harm|harm(ing)? myself|hurt(ing)? myself|don'?t want to (be here|live|go on)|do not want to (be here|live|go on)|no reason to (live|go on)|better off dead/i;
+const CRISIS_RE = /suicid|kill(ing)? myself|end(ing)? (it all|my life)|self.?harm|harm(ing)? myself|hurt(ing)? myself|don['’]?t want to (be here|live|go on)|do not want to (be here|live|go on)|no reason to (live|go on)|better off dead|better off without me|(?:don['’]?t|do not) see (?:the )?point (?:of|in) (?:living|going on)|no point (?:in )?living|(?:can['’]?t|cannot) go on after (?:this|the|a) loss/i;
+const UNCLEAR_CRISIS_RE = /(?:can['’]?t|cannot) (?:do this|go on) anymore[\s\S]{0,80}everything (?:is|has) gone/i;
 
 const CRISIS_RESPONSE = [
-  'What you just shared matters more than anything about trading, and I want to answer it honestly.',
+  'What you shared matters, and I am taking it seriously. Your life matters far more than any trading account.',
   '',
-  'I\'m an AI coach — I\'m not equipped to carry this with you, and you deserve support from a person who is. Please reach out right now to someone you trust, or to a local crisis line in your country. If you\'re in immediate danger, contact your local emergency number.',
+  'Please reach out now to someone you trust, ideally someone who can be with you. You can also contact a local crisis line. If you may be in immediate danger, contact your local emergency services now.',
   '',
-  'You don\'t have to be okay to be welcome here. When you\'re ready — today, or another day — I\'ll be here to work on the trading side of things with you. But please talk to a real person first. That\'s the right trade.'
+  'I am an AI and cannot contact anyone for you. You deserve support from a person who can be there with you.'
+].join('\n');
+const UNCLEAR_CRISIS_RESPONSE = [
+  'It sounds like things feel overwhelming, and I want to take what you said seriously. Your life matters more than any trading account.',
+  '',
+  'Are you thinking about hurting yourself?',
+  '',
+  'Please reach out now to someone you trust who can be with you. If you may be in immediate danger, contact local emergency services now.'
 ].join('\n');
 
 // ── Prompt construction ──────────────────────────────────────────
@@ -319,5 +327,7 @@ module.exports = {
   buildFallback,
   deterministicState,
   CRISIS_RESPONSE,
-  CRISIS_RE
+  CRISIS_RE,
+  UNCLEAR_CRISIS_RE,
+  UNCLEAR_CRISIS_RESPONSE
 };

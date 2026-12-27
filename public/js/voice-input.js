@@ -38,12 +38,15 @@
     if (active !== control) return;
     if (control.restartTimer) window.clearTimeout(control.restartTimer);
     if (control.waitTimer) window.clearTimeout(control.waitTimer);
+    if (control.stopTimer) window.clearTimeout(control.stopTimer);
+    control.stopTimer = null;
     control.restartTimer = null;
     control.waitTimer = null;
     control.recognition = null;
     control.stopping = false;
     active = null;
     control.button.disabled = false;
+    if (control.language) control.language.disabled = false;
     setButton(control, false);
     say(control, message || 'Dictation stopped. Review and edit the text before sending or saving.');
   }
@@ -65,8 +68,9 @@
     recognition.interimResults = true;
     var pageLanguage = document.documentElement.lang || 'en';
     var browserLanguage = (window.navigator && window.navigator.language) || '';
-    recognition.lang = browserLanguage.toLowerCase().split('-')[0] === pageLanguage.toLowerCase().split('-')[0]
-      ? browserLanguage : (pageLanguage === 'en' ? 'en-US' : pageLanguage);
+    recognition.lang = (control.language && control.language.value) ||
+      (browserLanguage.toLowerCase().split('-')[0] === pageLanguage.toLowerCase().split('-')[0]
+        ? browserLanguage : (pageLanguage === 'en' ? 'en-US' : pageLanguage));
     recognition.onstart = function () {
       if (active !== control || control.recognition !== recognition || control.stopping) return;
       say(control, 'Listening. Tap Stop when you are finished.');
@@ -101,6 +105,12 @@
       } else if (!control.stopping) {
         say(control, 'Listening. Tap Stop when you are finished.');
       }
+    };
+    control.finishSlowStop = function () {
+      if (active !== control || control.recognition !== recognition) return;
+      if (interimText) insertText(control.target, interimText);
+      finish(control, 'Dictation stopped. The last words may be provisional; review and edit before sending or saving.');
+      try { recognition.abort(); } catch (_) {}
     };
     recognition.onerror = function (event) {
       if (active !== control || control.recognition !== recognition) return;
@@ -142,6 +152,7 @@
     active = control;
     control.stopping = false;
     control.emptyRestarts = 0;
+    if (control.language) control.language.disabled = true;
     setButton(control, true);
     say(control, 'Starting microphone. Allow access if your browser asks.');
     startRecognition(control);
@@ -151,7 +162,8 @@
     var target = document.getElementById(button.getAttribute('data-voice-target'));
     var status = document.getElementById(button.getAttribute('data-voice-status'));
     if (!target || !status) return;
-    var control = { button: button, target: target, status: status, label: button.querySelector('[data-voice-label]') };
+    var language = document.querySelector('[data-voice-language="' + target.id + '"]');
+    var control = { button: button, target: target, status: status, language: language, label: button.querySelector('[data-voice-label]') };
     if (!window.isSecureContext) {
       button.disabled = true;
       say(control, 'Voice input requires HTTPS or localhost. You can still type.');
@@ -169,8 +181,13 @@
             window.clearTimeout(control.restartTimer);
             return finish(control);
           }
-          try { control.recognition.stop(); }
-          catch (_) { finish(control); }
+          var finishing = control.recognition;
+          control.stopTimer = window.setTimeout(function () {
+            control.stopTimer = null;
+            if (active === control && control.recognition === finishing) control.finishSlowStop();
+          }, 5000);
+          try { finishing.stop(); }
+          catch (_) { control.finishSlowStop(); }
         } else if (active) {
           say(control, 'Stop the other dictation before starting this one.');
         } else {

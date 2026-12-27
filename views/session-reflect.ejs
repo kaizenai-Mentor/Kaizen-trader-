@@ -71,9 +71,9 @@
   </main>
 
   <%- include('partials/footer') %>
-  <script src="/js/voice-input.js?v=3"></script>
+  <script src="/js/voice-input.js?v=4"></script>
   <script src="/js/app.js?v=8"></script>
-  <script src="/js/session-review-reveal.js?v=1"></script>
+  <script src="/js/session-review-reveal.js?v=2"></script>
   <script>
     if (window.feather) feather.replace();
     (function () {
@@ -99,6 +99,7 @@
             return;
           }
           var text = res.analysis || '';
+          if (!text.trim()) { window.location = '/dashboard/sessions/' + encodeURIComponent(res.sessionId); return; }
           var reduced = window.matchMedia &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
           if (reduced) { out.textContent = text; after.hidden = false; return; }
@@ -118,12 +119,14 @@
           var payload = {};
           data.forEach(function (v, k) { payload[k] = v; });
           payload.stream = '1';
+          var reviewAvailable = true;
           var reveal = window.createSessionReviewReveal({
             output: out,
             status: document.getElementById('k-review-status'),
             typing: typingEl,
             reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
             onDone: function () {
+              if (!reviewAvailable) { window.location = '/dashboard/sessions/' + encodeURIComponent(<%- JSON.stringify(String(session._id)) %>); return; }
               after.hidden = false;
               btn.textContent = <%- JSON.stringify(t('reflect.done')) %>;
             }
@@ -136,7 +139,7 @@
           window.kaizenStream(form.action, payload, {
             onDelta: reveal.delta,
             onReset: function (event) { reveal.reset(event.retrying); },
-            onDone: reveal.done,
+            onDone: function (event) { reviewAvailable = event.reviewAvailable !== false; reveal.done(); },
             onError: interrupted,
             onJson: handleJson
           }).catch(interrupted);

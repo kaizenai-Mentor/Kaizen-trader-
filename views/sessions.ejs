@@ -16,69 +16,8 @@
         <p style="font-size:0.9rem;color:var(--text-secondary);max-width:560px;line-height:1.75;margin:0;"><%= t('sessions.sub2') %></p>
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <button type="button" class="btn-outline k-btn-lg" onclick="var b=document.getElementById('broker-import-panel');if(b)b.style.display=b.style.display==='none'?'block':'none';">
-          Sync Broker History<% if (typeof brokerTradesCount === 'number' && brokerTradesCount > 0) { %> (<%= brokerTradesCount %>)<% } %>
-        </button>
         <a href="/dashboard/sessions/new" class="btn-primary k-btn-lg">+ <%= t('sessions.new') %></a>
       </div>
-    </div>
-
-    <% if (typeof importedCount === 'number') { %>
-      <div class="k-card" style="margin:16px 0;padding:14px 18px;border-color:rgba(245,197,24,0.45);background:rgba(245,197,24,0.06);font-size:0.86rem;color:var(--text-primary);">
-        <% if (importedCount > 0) { %>
-          Synced <%= importedCount %> broker trade<%= importedCount === 1 ? '' : 's' %> (sensitive account numbers, logins, and dollar balances stripped automatically). Matching live sessions have been verified.
-        <% } else { %>
-          No new trade rows detected in the uploaded file. Export your Trade History Report (.html or .csv) from MT4, MT5, cTrader, or TradingView and try again.
-        <% } %>
-      </div>
-    <% } %>
-
-    <div id="broker-import-panel" class="k-card" style="display:none;margin:18px 0;padding:22px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
-        <div class="k-panel-title"><span class="k-kanji k-kanji--sm">改</span>UNFORGEABLE READ-ONLY BROKER VERIFICATION</div>
-        <span style="font-family:var(--font-mono);font-size:0.56rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);">One-Time Investor Password · Read-Only API · Official Statements</span>
-      </div>
-      <p style="font-size:0.84rem;color:var(--text-secondary);line-height:1.7;margin:0 0 14px;">
-        Link your <strong>Read-Only Investor Password</strong> (MT4/MT5) or <strong>Read-Only API Key</strong> once so KAIZEN automatically skims and verifies every new <code>LIVE</code> session you log (even if you don't enter Entry, SL, or TP in KAIZEN). If your prop firm doesn't provide an Investor Password, upload your official <strong>.html / .csv</strong> statement or paste an official <strong>MT5 Journal execution log</strong> (plain typed lines are rejected to prevent trade forgery).
-      </p>
-      <form action="/dashboard/sessions/import-broker" method="POST" enctype="multipart/form-data">
-        <input type="hidden" name="returnTo" value="/dashboard/sessions">
-
-        <div style="font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px;font-weight:700;">
-          OPTION 1: ONE-TIME READ-ONLY BROKER API KEY OR INVESTOR PASSWORD (AUTO-SKIMS EVERY SESSION)
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px;">
-          <div>
-            <label class="k-fieldlabel">READ-ONLY BROKER API KEY</label>
-            <input type="password" name="brokerApiKey" class="k-input" placeholder="Paste Read-Only Broker API Key">
-          </div>
-          <div>
-            <label class="k-fieldlabel">OR INVESTOR (READ-ONLY) PASSWORD</label>
-            <input type="password" name="investorPassword" class="k-input" placeholder="Paste Prop Firm Investor Password">
-          </div>
-        </div>
-
-        <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px;">
-          <div style="font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:8px;">
-            OPTION 2: PROP FIRMS WITHOUT INVESTOR PASSWORD · UPLOAD REPORT (.HTML / .CSV) OR OFFICIAL MT5 EXECUTION LOG
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
-            <div>
-              <label class="k-fieldlabel">UPLOAD BROKER REPORT (.HTML / .CSV)</label>
-              <input type="file" name="brokerFile" accept=".html,.htm,.csv,.txt" class="k-input">
-            </div>
-            <div>
-              <label class="k-fieldlabel">OR PASTE OFFICIAL MT5 JOURNAL EXECUTION LOG</label>
-              <input type="text" name="brokerText" class="k-input" placeholder="e.g. 2026.11.04 09:15:22 Trades '50192837': instant sell 0.10 AUDJPY at 101.420">
-            </div>
-          </div>
-        </div>
-
-        <div style="display:flex;align-items:center;gap:12px;">
-          <button type="submit" class="btn-primary">Connect Read-Only Link &amp; Verify Trades</button>
-          <a href="/za/reputation/<%= user.id || user._id %>#traders-card" style="font-family:var(--font-mono);font-size:0.64rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);text-decoration:underline;">View Branded Trader's Card &amp; Dossier</a>
-        </div>
-      </form>
     </div>
 
     <% if (openPlan) { %>
@@ -123,6 +62,7 @@
               <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                 <%= (s.notes || (s.plan && !s.plan.skipped ? 'Planned: ' + (s.plan.setup || '') : 'No notes yet')).substring(0,110) %>
               </div>
+
             </div>
             <span class="k-gold" style="font-family:var(--font-mono);">→</span>
           </a>

@@ -47,7 +47,7 @@
       // A later provider may also fail while the earlier text is erasing.
       // Discard any queued text from that provider as well.
       pending = '';
-      status.textContent = retrying ? 'Trying another provider.' : 'The review was interrupted.';
+      status.textContent = retrying ? 'Trying another provider.' : '';
       typing.hidden = !retrying;
       if (!erasing) {
         erasing = true;

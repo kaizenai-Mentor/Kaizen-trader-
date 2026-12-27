@@ -1,9 +1,9 @@
 /**
  * models/Goal.js — improvement goals (owner directive 19 Oct 2026).
  *
- * A goal is a measurable behaviour target — never a profit target.
- * Goal Guidance (services/goalCoach.js) sets, tracks and adapts these
- * against the trader's record. Progress entries are append-only.
+ * Goals are trader-owned, including outcome aspirations. Historical metric
+ * fields and progress entries remain for compatibility; they are not proof
+ * of achievement. Journal context can update an existing session entry.
  */
 const mongoose = require('mongoose');
 const Schema = mongoose.Schema;

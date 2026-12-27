@@ -188,7 +188,7 @@ test('Batch 11: dash-free site copy, public hero spacing, compelling KAIZEN AI c
   ]);
   assert.ok(feed.some((a) => a.title.includes('ECB holds interest rates')), 'market-impact news must be kept');
   assert.ok(!feed.some((a) => a.title.includes('Local Widget Corp')), 'non-market fluff must be filtered out');
-  const ffEvents = getActiveEvents();
+  const ffEvents = getActiveEvents(new Date('2026-10-15T00:00:00Z')); // fixed date: schedule fixtures expire
   assert.ok(ffEvents.length >= 5 && ffEvents.some((e) => e.impact === 'HIGH' && e.currency === 'USD'), 'Forex Factory high-impact calendar events must be present');
   assert.ok(ffEvents.every((e) => e.dateLabel && /\b(2026|2027)\b/.test(e.dateLabel)), 'Calendar events must carry official release dateLabels');
 
@@ -232,8 +232,9 @@ test('Batch 11: dash-free site copy, public hero spacing, compelling KAIZEN AI c
   const sess2 = { sessionType: 'LIVE', asset: 'XAUUSD', notes: 'Another XAUUSD sell session later.', createdAt: new Date('2026-11-09T18:00:00Z') };
   const m1 = matchSessionWithBrokerHistory(sess1, parsedTrades, null, usedHashes);
   const m2 = matchSessionWithBrokerHistory(sess2, parsedTrades, null, usedHashes);
-  assert.strictEqual(m1.verified, true, 'First session matching the MT5 trade must be verified');
-  assert.strictEqual(m2.verified, false, 'Second session must NOT reuse the already-claimed MT5 trade');
+  assert.strictEqual(m1.matched, true, 'First session may match uploaded history');
+  assert.strictEqual(m1.verified, false);
+  assert.notEqual(m2.matched, true, 'Second session must NOT reuse the already-claimed trade');
 
   // 9. Personalized Scoring Engine reasons + STUDY session check isolation
   const { computeScore } = require('../services/scoreEngine');

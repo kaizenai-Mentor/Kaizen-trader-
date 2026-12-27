@@ -1,7 +1,6 @@
-/** Session-sourced goal check-ins. Manual feedback remains a separate entry. */
+/** Link journal context to active goals without claiming automatic achievement. */
 const Goal = require('../models/Goal');
 const Journal = require('../models/Journal');
-const { sessionsThisWeek, journalStreak } = require('./goalCoach');
 
 const hasAnswer = v => v === 'YES' || v === 'NO';
 const excerpt = (v, max) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -9,7 +8,7 @@ const excerpt = (v, max) => String(v || '').replace(/\s+/g, ' ').trim().slice(0,
 function feedbackForSession(goal, session, history, now) {
   if (!goal || !session || !session._id || session.state === 'PLANNED') return null;
   const checks = session.reportedChecks || {};
-  const liveChecks = session.sessionType !== 'STUDY';
+  const liveChecks = session.sessionType === 'LIVE';
   const reflection = session.reflection || {};
   const journalText = [session.notes, reflection.whatHappened, reflection.followedProcess, reflection.learned, reflection.wouldChange].filter(Boolean).join(' ');
   const ruleMention = /\b(plan|rules?|checklist|discipline|entry criteria|entry condition)\b/i.test(journalText);
@@ -24,9 +23,11 @@ function feedbackForSession(goal, session, history, now) {
       if (liveChecks && answers.length) {
         const labels = { followedPlan: 'followed plan', withinEntryCriteria: 'within entry criteria', respectedRisk: 'respected risk' };
         evidence = 'Reported checks: ' + answers.map(key => `${labels[key]} ${checks[key] === 'YES' ? 'yes' : 'no'}`).join(', ') + '.';
-        compliant = answers.some(key => checks[key] === 'NO') ? false : null;
+        // A reported check is context, not a verdict on the goal.
       } else if (ruleMention) {
         evidence = 'Journal mentions rules or planning; no rule-check verdict recorded.';
+      } else if (journalText.trim()) {
+        evidence = 'Journal session recorded; relevance to this goal has not been assessed.';
       } else return null;
       break;
     }
@@ -34,22 +35,24 @@ function feedbackForSession(goal, session, history, now) {
     case 'PROP_FIRM':
       if (liveChecks && hasAnswer(checks.respectedRisk)) {
         evidence = `Reported risk check: ${checks.respectedRisk === 'YES' ? 'respected risk' : 'did not respect risk'}.`;
-        compliant = checks.respectedRisk === 'YES';
+        // One reported check cannot establish goal or prop-firm compliance.
       } else if (riskMention) {
         evidence = 'Journal mentions risk; no risk-check verdict recorded.';
+      } else if (journalText.trim()) {
+        evidence = 'Journal session recorded; relevance to this goal has not been assessed.';
       } else return null;
       break;
     case 'SESSIONS_PER_WEEK':
       evidence = 'Session recorded.';
-      value = sessionsThisWeek(history, now);
       break;
     case 'JOURNAL_STREAK':
       evidence = 'Session journal recorded.';
-      value = journalStreak(history, now);
       break;
     default:
-      // A custom goal has no reliable automatic matching rule.
-      return null;
+      // Attach context without claiming the session proves progress. The
+      // coach can read the full journal and reason about possible relevance.
+      if (!journalText.trim()) return null;
+      evidence = 'Journal session recorded; relevance to this goal has not been assessed.';
   }
   const asset = excerpt(session.asset, 100);
   const setup = excerpt(session.plan && session.plan.setup, 140);

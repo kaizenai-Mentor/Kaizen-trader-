@@ -1,0 +1,38 @@
+<% const cp = typeof coachProfile !== 'undefined' && coachProfile ? coachProfile : {}; const cm = cp.methodDetails || {}; const cl = cp.limits || {}; %>
+<input type="hidden" name="coachProfileForm" value="1">
+<div class="k-field">
+  <label class="k-fieldlabel" for="method">Your method name (optional)</label>
+  <input class="k-input" id="method" name="method" maxlength="160" value="<%= cp.method || '' %>" placeholder="e.g. Asian Map, supply and demand, ICT">
+</div>
+<div class="k-fieldrow">
+  <div class="k-field">
+    <label class="k-fieldlabel" for="methodTimeZone">Trading hours time zone (optional)</label>
+    <input class="k-input" id="methodTimeZone" name="methodTimeZone" maxlength="120" value="<%= cm.timeZone || '' %>" placeholder="e.g. New York, UTC or broker server time">
+  </div>
+  <div class="k-field">
+    <label class="k-fieldlabel" for="maxTradesPerSession">Max trades per session (optional)</label>
+    <input class="k-input" id="maxTradesPerSession" name="maxTradesPerSession" type="number" min="1" max="10000" step="1" value="<%= cm.maxTradesPerSession != null ? cm.maxTradesPerSession : '' %>">
+  </div>
+</div>
+<div class="k-field">
+  <label class="k-fieldlabel" for="methodStopRule">Where does your stop go? (optional)</label>
+  <textarea class="k-input" id="methodStopRule" name="methodStopRule" rows="2" maxlength="2000"><%= cm.stopRule || '' %></textarea>
+</div>
+<div class="k-fieldrow">
+  <div class="k-field">
+    <label class="k-fieldlabel" for="maxLossesPerDay">Max losses per day (optional)</label>
+    <input class="k-input" id="maxLossesPerDay" name="maxLossesPerDay" type="number" min="1" max="10000" step="1" value="<%= cl.maxLossesPerDay != null ? cl.maxLossesPerDay : '' %>">
+  </div>
+  <div class="k-field">
+    <label class="k-fieldlabel" for="maxDrawdown">Maximum drawdown % (optional)</label>
+    <input class="k-input" id="maxDrawdown" name="maxDrawdown" type="number" min="0.01" max="100" step="any" value="<%= cl.maxDrawdown != null ? cl.maxDrawdown : '' %>">
+  </div>
+</div>
+<div class="k-field">
+  <label class="k-fieldlabel" for="coachCountry">Country for local emergency information (optional)</label>
+  <select class="k-input" id="coachCountry" name="coachCountry">
+    <option value="" <%= !cp.country ? 'selected' : '' %>>Not specified / another country</option>
+    <option value="NG" <%= cp.country === 'NG' ? 'selected' : '' %>>Nigeria</option>
+  </select>
+  <div class="k-fieldhint">Only Nigeria has a reviewed emergency number so far. You can leave this blank; KAIZEN is not an emergency service.</div>
+</div>
