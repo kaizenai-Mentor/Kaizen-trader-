@@ -3600,12 +3600,17 @@ select.k-input, select.form-input {
 }
 
 /* Typing indicator */
-.k-typing { align-self: flex-start; display: flex; gap: 14px; align-items: center; }
-.k-typingdots { display: flex; gap: 5px; align-items: center; padding: 14px 18px; }
-.k-typingdots span {
-  width: 6px; height: 6px; border-radius: 50%; background: var(--gold);
-  animation: kdot 1.2s infinite ease-in-out;
+.k-typing { align-self: flex-start; display: flex; align-items: center; }
+.k-typing[hidden] { display: none; }
+.k-typing-kanji { animation: k-kanji-write 1.8s ease-in-out infinite; }
+@keyframes k-kanji-write {
+  0% { opacity: 0.2; clip-path: inset(0 100% 0 0); }
+  50% { opacity: 1; clip-path: inset(0 0 0 0); }
+  100% { opacity: 0.2; clip-path: inset(0 0 0 0); }
 }
+
+.k-typingdots { display: flex; gap: 5px; align-items: center; padding: 14px 18px; }
+.k-typingdots span { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); animation: kdot 1.2s infinite ease-in-out; }
 .k-typingdots span:nth-child(2) { animation-delay: 0.15s; }
 .k-typingdots span:nth-child(3) { animation-delay: 0.3s; }
 @keyframes kdot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
@@ -3617,6 +3622,7 @@ select.k-input, select.form-input {
   .k-msg-text { padding: 16px 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .k-typing-kanji { animation: none; opacity: 1; clip-path: none; }
   .k-typingdots span { animation: none; opacity: 0.6; }
 }
 

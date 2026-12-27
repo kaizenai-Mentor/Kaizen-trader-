@@ -459,7 +459,6 @@ function matchSessionWithBrokerHistory(session = {}, brokerTrades = [], brokerCo
  */
 function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSessionsCount: rawTotalSessionsCount = null, memories = [], mindState = null, score = null } = {}) {
   const allSessions = Array.isArray(sessions) ? sessions : [];
-  const brokerTrades = Array.isArray(user.brokerTrades) ? user.brokerTrades : [];
   const setups = (system && Array.isArray(system.setups) ? system.setups : [])
     .map(s => s && s.name && String(s.name).trim())
     .filter(Boolean);
@@ -470,21 +469,6 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
   let compliantCount = 0;
   let checkedCount = 0;
   let studyCount = 0;
-  let brokerVerifiedCount = 0;
-
-  // Previous VERIFIED markers may have come from a simulated connection. Never
-  // trust them as broker evidence. Recompute provisional matches from reports.
-  const usedDossierHashes = new Set();
-  const verifiedSessionIds = new Set();
-  const chronoForVerify = [...allSessions].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
-  for (const s of chronoForVerify) {
-    const m = matchSessionWithBrokerHistory(s, brokerTrades, null, usedDossierHashes);
-    if (m.matched) {
-      verifiedSessionIds.add(String(s._id || s.createdAt));
-      brokerVerifiedCount++;
-    }
-  }
-
   for (const s of allSessions) {
     const ctx = resolveSessionContext(s);
     if (ctx.instrument) instCounts[ctx.instrument] = (instCounts[ctx.instrument] || 0) + 1;
@@ -494,9 +478,6 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
       checkedCount++;
       if (s.ruleCompliance === true) compliantCount++;
     }
-  }
-  for (const bt of brokerTrades) {
-    if (bt && bt.instrument) instCounts[bt.instrument] = (instCounts[bt.instrument] || 0) + 1;
   }
 
   const topInstruments = Object.entries(instCounts)
@@ -535,7 +516,6 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
     const narrative = extractCompleteNarrative(s.notes, 200);
     if (!narrative) return null;
     const lesson = (s.reflection && s.reflection.learned) ? cleanText(s.reflection.learned) : '';
-    const isVerified = verifiedSessionIds.has(String(s._id || s.createdAt));
     const isGood = s.outcome === 'Win' || (s.ruleCompliance !== false && s.outcome !== 'Loss');
     let qualityLabel = 'CLEAN PROCESS';
     if (ctx.isStudyOrBacktest) qualityLabel = 'STRUCTURED STUDY';
@@ -545,7 +525,7 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
       date: s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent',
       instrument: ctx.instrument || s.asset || 'Market Session',
       strategy: ctx.strategy || (s.plan && s.plan.setup) || 'Declared System',
-      mode: ctx.isStudyOrBacktest ? 'STUDY / BACKTEST' : (isVerified ? 'POSSIBLE REPORT MATCH' : 'LIVE SESSION'),
+      mode: ctx.isStudyOrBacktest ? 'STUDY / BACKTEST' : 'LIVE SESSION',
       qualityLabel,
       isGood,
       narrative: cleanText(narrative),
@@ -694,7 +674,7 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
     narrative: 'Win and loss counts are self-reported and are not broker verified. P&L, R multiples and profit factor are unavailable until reliable trade data is supported.'
   };
 
-  const rawSeed = `${user._id || user.username || 'kaizen'}:${totalSessionsCount}:${brokerTrades.length}:${user.disciplineScore || 50}`;
+  const rawSeed = `${user._id || user.username || 'kaizen'}:${totalSessionsCount}:${user.disciplineScore || 50}`;
   const shortCode = crypto.createHash('sha256').update(rawSeed).digest('hex').slice(0, 8).toUpperCase();
   const verificationId = `KZN-${new Date().getFullYear()}-${shortCode}`;
 
@@ -712,7 +692,7 @@ function buildAutoTraderDossier({ user = {}, system = {}, sessions = [], totalSe
     brokerConnection: null,
     studySessions: studyCount,
     brokerVerifiedCount: 0,
-    reportMatchedCount: brokerVerifiedCount,
+    reportMatchedCount: 0,
     topInstruments: topInstruments.length ? topInstruments : ['Multi-Asset'],
     topStrategies: topStrategies.length ? topStrategies : ['Structured System'],
     riskPerTrade: riskRule,

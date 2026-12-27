@@ -76,7 +76,7 @@ function summarize({ user, sessions, recentViolations, snapshots, historyCount, 
     historyCount: Number.isSafeInteger(historyCount) && historyCount >= 0 ? historyCount : null,
     mode,
     distress: { level, source: 'limited keyword check; not a diagnosis or comprehensive safety assessment', drawdownUsedPct: null, maxLossDaysInRow: null },
-    limitsStatus: 'Unavailable: journals are not a complete live trade ledger; trade counts, loss percentage and drawdown cannot be verified from them.',
+    limitsStatus: 'Broker-verified live account status is unavailable. Use the trader’s own recent journal and conversation as self-reported evidence where relevant; journals are not a complete live trade ledger, and record-creation dates are not necessarily trade dates. Do not invent totals or treat unknown values as zero.',
     country: user && user.country || ''
   };
 }

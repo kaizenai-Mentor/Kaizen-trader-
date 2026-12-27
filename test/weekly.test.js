@@ -131,7 +131,7 @@ test('score snapshots require actual dated data, never fill missing trend weeks 
 
 test('weekly prompt contains the tier, stress, layout and missing-data safeguards', () => {
   const p = require('../services/aiCoach').buildWeeklyLetterPrompt();
-  for (const phrase of ['Read review_tier', 'No scores and no claims about patterns this week', 'One session is not a trend', 'early signs', 'If heavy_stress_flag is true', 'skip any section that has no data', 'never include private session text', 'FOCUS_FOR_NEXT_WEEK:', 'NOTE_FOR_NEXT_WEEK:']) assert.ok(p.includes(phrase), phrase);
+  for (const phrase of ['Read review_tier', 'No scores and no claims about patterns this week', 'One entry is not a trend', 'early signs', 'If heavy_stress_flag is true', 'skip any section that has no data', 'never include private session text', 'FOCUS_FOR_NEXT_WEEK:', 'NOTE_FOR_NEXT_WEEK:']) assert.ok(p.includes(phrase), phrase);
 });
 
 test('failed provider yields a limited summary and never saves a generated focus', async () => {

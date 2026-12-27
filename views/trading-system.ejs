@@ -108,6 +108,7 @@
         <section class="k-formcard">
           <h2 class="k-cardtitle">Your method and additional limits</h2>
           <p class="k-cardsub">Optional. KAIZEN uses your own rules; these settings do not connect to your broker or monitor live trades.</p>
+          <%- include('partials/trader-stage-field', { traderStage: coachProfile.traderStage || '' }) %>
           <%- include('partials/coach-profile-fields', { coachProfile }) %>
         </section>
 

@@ -6,12 +6,12 @@ const ejs = require('ejs');
 
 const filename = path.resolve('views/session-detail.ejs');
 const template = fs.readFileSync(filename, 'utf8');
-function render(brokerCheck, aiAnalysis) {
+function render(brokerCheck, aiAnalysis, review = { summary: 'Summary', noticed: [], concerns: 'Concerns', didWell: 'Well', nextImprovement: 'Next' }) {
   return ejs.render(template, {
     lang: 'en', t: key => key, user: {},
     session: { _id: '123', state: 'ANALYZED', sessionType: 'LIVE', asset: 'XAUUSD', createdAt: new Date(), notes: 'Journal', aiAnalysis },
     labels: { state: value => value, type: value => value, outcome: value => value },
-    review: { summary: 'Summary', noticed: [], concerns: 'Concerns', didWell: 'Well', nextImprovement: 'Next' },
+    review,
     score: null, brokerCheck
   }, { filename, includer: () => ({ template: '<!-- partial omitted -->' }) });
 }
@@ -28,9 +28,8 @@ test('session review does not display account history or misleading verification
 });
 
 
-test('session detail labels stored limited automated feedback without labeling ordinary reviews', () => {
-  const warning = 'AI review is temporarily unavailable. This is a limited automated response.\n\nSESSION SUMMARY\nExample.';
-  assert.match(render(null, warning), /feedback below is a limited automated response, not a provider-generated review/);
-  assert.doesNotMatch(render(null, 'SESSION SUMMARY\nA provider response.'), /feedback below is a limited automated response/);
-  assert.doesNotMatch(render(null, undefined), /feedback below is a limited automated response/);
+test('no review card is rendered without provider feedback', () => {
+  const html = render(null, '', null);
+  assert.doesNotMatch(html, /k-ai-cardhead|limited automated response|feedback below/);
+  assert.match(render(null, 'Provider response'), /k-ai-cardhead/);
 });

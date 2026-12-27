@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const dashboardController = require('../controllers/dashboardController');
 const sessionsController = require('../controllers/sessionsController');
+const journalTrades = require('../controllers/journalTradesController');
 const { protect } = require('../middleware/auth');
 const multer = require('multer');
 
@@ -12,11 +13,6 @@ const upload = multer({
     const allowed = ['image/jpeg','image/png','image/webp','image/gif'];
     allowed.includes(file.mimetype) ? cb(null, true) : cb(new Error('Images only'));
   }
-});
-
-const uploadReport = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }
 });
 
 // A() — async route wrapper (crash fix, owner directive): a rejected
@@ -31,7 +27,7 @@ router.post('/cutover-ack', protect, A(dashboardController.ackCutover));
 
 // ── V2 SESSIONS (core loop): plan → record → reflect → detail ──
 router.get('/sessions', protect, A(sessionsController.getSessions));
-router.post('/sessions/import-broker', protect, uploadReport.single('brokerFile'), A(sessionsController.postImportBroker));
+router.post('/sessions/import-broker', protect, A(sessionsController.postImportBroker));
 router.get('/sessions/new', protect, A(sessionsController.getPlan));
 router.post('/sessions/plan', protect, A(sessionsController.postPlan));
 router.get('/sessions/:id/record', protect, A(sessionsController.getRecord));
@@ -40,6 +36,8 @@ router.get('/sessions/:id/reflect', protect, A(sessionsController.getReflect));
 router.post('/sessions/:id/reflect', protect, A(sessionsController.postReflect));
 router.get('/sessions/:id/chart-image/:index', protect, A(sessionsController.getChartImage));
 router.get('/sessions/:id/chart-image', protect, A(sessionsController.getChartImage));
+router.get('/sessions/:id/trades', protect, A(journalTrades.getTrades));
+router.post('/sessions/:id/trades/:tradeId/delete', protect, A(journalTrades.deleteTrade));
 router.get('/sessions/:id', protect, A(sessionsController.getDetail));
 
 // Legacy journal: form handler kept working; the page redirects to Sessions

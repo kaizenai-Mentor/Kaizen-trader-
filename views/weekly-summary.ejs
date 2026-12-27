@@ -70,6 +70,24 @@
 
     <% } %>
 
+    <% if (typeof reviewTier !== 'undefined' && (reviewTier === 'one' || reviewTier === 'two' || reviewTier === 'full') && typeof performanceStats !== 'undefined') { %>
+      <section class="k-card">
+        <div class="k-panel-title">Your recorded results</div>
+        <% if (performanceStats && performanceStats.week) { var result = performanceStats.week; %>
+          <p><strong><%= result.pnl.currency %> <%= result.pnl.amount.toFixed(2) %></strong> net from <%= result.sample_size %> journaled live trade<%= result.sample_size === 1 ? '' : 's' %> this week<% if (result.pnl_r !== null) { %> · <%= result.pnl_r %>R<% } %>.</p>
+          <details>
+            <summary>More about these recorded trades</summary>
+            <p class="k-fieldhint">Wins: <%= result.wins %> · Losses: <%= result.losses %> · Breakeven: <%= result.breakeven %> · Win rate: <%= result.win_rate_percent %>%</p>
+            <p class="k-fieldhint">Average win: <%= result.average_win == null ? 'unavailable' : result.pnl.currency + ' ' + result.average_win.toFixed(2) %> · Average loss: <%= result.average_loss == null ? 'unavailable' : result.pnl.currency + ' ' + result.average_loss.toFixed(2) %></p>
+            <p class="k-fieldhint">Average win / average loss: <%= result.risk_reward_achieved == null ? 'unavailable' : result.risk_reward_achieved %> · Expectancy per recorded trade: <%= result.expectancy == null ? 'unavailable' : result.pnl.currency + ' ' + result.expectancy.toFixed(2) %> · Profit factor: <%= result.profit_factor == null ? 'unavailable' : result.profit_factor %></p>
+          </details>
+          <p class="k-fieldhint">Your own journal entries only—not broker-verified or necessarily all your trades. Week boundaries use server time. Results depend on what you recorded.</p>
+        <% } else { %>
+          <p class="k-fieldhint"><%= performanceStats && performanceStats.reason ? performanceStats.reason : 'No individual live trades are available for this week.' %> An empty journal is not proof of no trading.</p>
+        <% } %>
+      </section>
+    <% } %>
+
     <% if (typeof reviewTier !== 'undefined' && (reviewTier === 'two' || reviewTier === 'full')) { %>
     <% if (move) { %>
     <section class="k-card">

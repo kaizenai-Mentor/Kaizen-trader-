@@ -173,7 +173,7 @@ test('KAIZEN replies never ship asterisks', () => {
   assert.match(ctrl, /m\.role === 'kaizen' \? Object\.assign\(\{\}, m, \{ text: cleanText\(m\.text\) \}\)/,
     'stored threads cleaned on render');
   const view = read('views/kaizen-ai.ejs');
-  assert.match(view, /ev\.final != null && live/, 'live bubble swaps to the clean final');
+  assert.match(view, /ev\.final != null\) showLive\(ev\.final\)/, 'live bubble swaps to the clean final');
 });
 
 // Goal feedback was retired; historical notes remain visible.

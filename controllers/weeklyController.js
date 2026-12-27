@@ -62,14 +62,15 @@ async function getWeekly(req, res) {
       userId, asset: 'Weekly Report', weeklyProtocol: 'v8', createdAt: { $lt: weekStart },
       weeklyFocus: { $exists: true, $nin: ['', null] }, weeklyNote: { $exists: true, $nin: ['', null] }
     }).sort({ createdAt: -1 }).lean();
-    const letterArgs = { user, weekSessions, lastWeekSessions, snapshots: snapshotsAsc, goals, weekStart, weekEnd, now,
+    const performanceStats = await require('../services/performanceStats').loadJournalPerformance(userId, { now, weekStart });
+    const letterArgs = { performanceStats, user, weekSessions, lastWeekSessions, snapshots: snapshotsAsc, goals, weekStart, weekEnd, now,
       lastFocus: previous ? { text: previous.weeklyFocus, set_on: previous.createdAt } : null,
       lastNote: previous ? previous.weeklyNote : null };
     // Fingerprint the actual bounded model context, not merely record count:
     // changes to included counts, goal titles, scores or the previous note invalidate it.
     const content = aiCoach.buildWeeklyLetterContent(letterArgs);
     const fingerprint = createHash('sha256').update(content).digest('hex').slice(0, 24);
-    const cacheKey = `weekOf|${weekStart.toISOString().slice(0, 10)}|context|${fingerprint}|v8`;
+    const cacheKey = `weekOf|${weekStart.toISOString().slice(0, 10)}|context|${fingerprint}|prompt-v10`;
     const cached = goals ? await Memory.findOne({ userId, asset: 'Weekly Report', sessionData: cacheKey }).sort({ createdAt: -1 }).lean() : null;
     let letter, letterSource = 'ai';
     if (cached) {
@@ -96,6 +97,7 @@ async function getWeekly(req, res) {
       move,
       letter,
       letterSource,
+      performanceStats,
       earned,
       themes: (mindState && mindState.themes) || [],
       dateRange,

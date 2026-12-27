@@ -24,7 +24,7 @@ test('the prompt carries the grounding rule — prose is never evidence of disci
     recentHistory: '', scoreBrief: 'Score computed separately by the engine.'
   });
   assert.match(p, /never evidence of discipline/);
-  assert.match(p, /quick checks, rule compliance, and the engine summary/);
+  assert.match(p, /Quick checks, rule compliance, and the engine summary can be self-reported, inferred or incomplete/);
   // and the core contract is still stated
   assert.match(p, /never quote numbers as a score/);
 });

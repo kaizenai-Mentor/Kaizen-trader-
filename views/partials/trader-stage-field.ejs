@@ -1,0 +1,12 @@
+<div class="k-field">
+  <label class="k-fieldlabel" for="traderStage">Which stage best describes you as a trader? (optional)</label>
+  <select class="k-input" id="traderStage" name="traderStage">
+    <option value="" <%= !traderStage ? 'selected' : '' %>>Not sure yet</option>
+    <option value="starting" <%= traderStage === 'starting' ? 'selected' : '' %>>Starting — building a steady process</option>
+    <option value="learning" <%= traderStage === 'learning' ? 'selected' : '' %>>Learning — noticing my patterns</option>
+    <option value="disciplined" <%= traderStage === 'disciplined' ? 'selected' : '' %>>Disciplined — following my plan more often</option>
+    <option value="consistent" <%= traderStage === 'consistent' ? 'selected' : '' %>>Consistent — repeating good habits</option>
+    <option value="developed" <%= traderStage === 'developed' ? 'selected' : '' %>>Developed — refining decisions under pressure</option>
+  </select>
+  <div class="k-fieldhint">This is your own assessment, not a score. You can change it later in Trading System settings.</div>
+</div>

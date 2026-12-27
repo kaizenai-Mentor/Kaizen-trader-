@@ -148,6 +148,19 @@ const JournalSchema = new mongoose.Schema({
     closeTime: { type: Date, default: null },
     verifiedAt: { type: Date, default: null }
   },
+  // Explicit individual closed-trade entries. These are trader
+  // statements, not broker verification; never infer them from session checks.
+  performanceTrades: [{
+    instrument: { type: String, default: '', maxlength: 40 },
+    environment: { type: String, enum: ['live', 'demo'], required: true },
+    closedAt: { type: Date, required: true },
+    utcOffsetMinutes: { type: Number, required: true },
+    currency: { type: String, required: true },
+    pnlMinor: { type: Number, required: true },
+    riskMinor: { type: Number, default: null },
+    ruleTag: { type: String, enum: ['followed', 'broke', 'unknown'], default: 'unknown' }
+  }],
+
   // ── END V2 EXTENSION ────────────────────────────────────────────
 
   aiAnalysis: {

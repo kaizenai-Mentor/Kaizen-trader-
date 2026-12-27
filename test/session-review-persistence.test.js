@@ -56,15 +56,61 @@ test('reset discards failed response and extraction before saving replacement', 
   assert.equal(events.at(-1).type, 'done');
 });
 
-test('all-provider failure saves and displays only labeled fallback', async () => {
+test('all-provider failure preserves reflection and discards partial responses without a substitute', async () => {
   const { session, events } = await run(async function* ({ onReset }) {
     yield 'Incomplete provider response that is long enough to appear';
     onReset({ retrying: false });
     throw new Error('failed');
   });
-  assert.match(session.aiAnalysis, /limited automated response/i);
-  assert.doesNotMatch(session.aiAnalysis, /Incomplete provider response/);
+  assert.equal(session.state, 'REFLECTED');
+  assert.equal(session.aiAnalysis, '');
+  assert.ok(session.reflection.completedAt);
   const resetIndex = events.findIndex(e => e.type === 'reset');
   assert.equal(events[resetIndex].retrying, false);
-  assert.match(events.slice(resetIndex + 1).find(e => e.type === 'delta').text, /limited automated response/i);
+  assert.equal(events.slice(resetIndex + 1).some(e => e.type === 'delta'), false);
+  assert.equal(events.at(-1).type, 'done');
+  assert.equal(events.at(-1).reviewAvailable, false);
+});
+
+test('failure without a provider reset also clears visible partial output', async () => {
+  const { session, events } = await run(async function* () {
+    yield 'Incomplete output that must not survive';
+    throw new Error('failed before reset');
+  });
+  assert.equal(session.state, 'REFLECTED');
+  assert.equal(session.aiAnalysis, '');
+  assert.ok(events.some(e => e.type === 'reset' && e.retrying === false));
+  assert.equal(events.at(-1).reviewAvailable, false);
+});
+
+test('session detail hides old fallback and missing reviews without changing stored text', async () => {
+  Snapshot.findOne = () => ({ sort() { return this; }, lean: async () => null });
+  const old = 'AI review is temporarily unavailable. This is a limited automated response.\n\nSESSION SUMMARY\nHistoric fallback';
+  for (const analysis of ['', old, 'A genuine provider response']) {
+    const session = { _id: 'session', state: 'REFLECTED', sessionType: 'LIVE', asset: 'XAUUSD', aiAnalysis: analysis, save: async () => {} };
+    Journal.findOne = async () => session;
+    let locals;
+    await controller.getDetail({ params: { id: 'session' }, session: { user: { id: 'user' } } }, { render(view, data) { locals = data; } });
+    assert.equal(Boolean(locals.review), analysis === 'A genuine provider response');
+    assert.equal(session.aiAnalysis, analysis);
+  }
+});
+
+test('non-streaming provider failure saves reflection without a substitute', async () => {
+  const session = {
+    _id: 'session', state: 'RECORDED', sessionType: 'LIVE', outcome: 'Pending',
+    notes: '', quickChecks: {}, toObject() { return { ...this }; }, save: async function () {}
+  };
+  Journal.findOne = async () => session;
+  const original = coach.analyzeSession;
+  coach.analyzeSession = async () => { throw new Error('provider failed'); };
+  let payload;
+  try {
+    await controller.postReflect({ params: { id: 'session' }, session: { user: { id: 'user' } }, body: { json: '1', learned: 'Patience' }, headers: {} }, { json(value) { payload = value; } });
+  } finally { coach.analyzeSession = original; }
+  assert.equal(session.reflection.learned, 'Patience');
+  assert.equal(session.state, 'REFLECTED');
+  assert.equal(session.aiAnalysis, '');
+  assert.equal(payload.analysis, '');
+  assert.equal(payload.ok, true);
 });

@@ -43,6 +43,8 @@ const UserSchema = new mongoose.Schema({
   },
   // Optional, trader-provided coaching profile. Unknown is null/empty, not zero.
   method: { type: String, default: '', maxlength: 160 },
+  // Trader-selected self-assessment, not a score or automatic classification.
+  traderStage: { type: String, enum: ['', 'starting', 'learning', 'disciplined', 'consistent', 'developed'], default: '' },
   methodDetails: {
     timeZone: { type: String, default: '', maxlength: 120 },
     stopRule: { type: String, default: '', maxlength: 2000 },

@@ -30,9 +30,10 @@ test('repeated failures discard all queued text, including late completion', () 
   const s = setup(false);
   s.reveal.delta('Claude partial'); s.reveal.reset(true);
   s.reveal.delta('Gemini partial'); s.reveal.reset(false);
-  s.reveal.delta('Limited automated response'); s.reveal.done(); s.reveal.done();
+  s.reveal.done(); s.reveal.done();
   s.run();
-  assert.equal(s.output.textContent, 'Limited automated response');
+  assert.equal(s.output.textContent, '');
+  assert.equal(s.status.textContent, '');
   assert.equal(s.done(), 1);
 });
 

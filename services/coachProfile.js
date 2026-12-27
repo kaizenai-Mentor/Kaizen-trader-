@@ -9,11 +9,20 @@ function numberField(value, label, { integer = false, percent = false } = {}) {
   if (!Number.isFinite(n) || n <= 0 || (integer && !Number.isSafeInteger(n)) || (percent && (n < 0.01 || n > 100)) || (integer && n > 10000)) throw new Error(label + ' is outside the allowed range.');
   return n;
 }
+const STAGES = Object.freeze(['starting', 'learning', 'disciplined', 'consistent', 'developed']);
+function selectedStage(value) {
+  const stage = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return STAGES.includes(stage) ? stage : '';
+}
 function fromForm(body = {}) {
   const t = (key, max) => String(body[key] || '').trim().slice(0, max);
   const country = t('coachCountry', 8).toUpperCase();
   if (country && country !== 'NG') throw new Error('Choose a supported country or leave it blank.');
+  const hasStage = Object.prototype.hasOwnProperty.call(body, 'traderStage');
+  const stage = selectedStage(body.traderStage);
+  if (hasStage && body.traderStage && !stage) throw new Error('Choose a listed trading stage or leave it blank.');
   return {
+    ...(hasStage ? { traderStage: stage } : {}),
     method: t('method', 160),
     country,
     methodDetails: {
@@ -30,4 +39,4 @@ function fromForm(body = {}) {
     }
   };
 }
-module.exports = { numberField, fromForm };
+module.exports = { STAGES, selectedStage, numberField, fromForm };

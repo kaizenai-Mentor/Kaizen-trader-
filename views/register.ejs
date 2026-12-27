@@ -102,6 +102,8 @@
       <% if (error) { %><div class="k-autherror"><%= error %></div><% } %>
       <form action="/auth/onboarding/rules" data-form-draft="<%= typeof formDraft !== 'undefined' ? JSON.stringify(formDraft) : '' %>" method="POST" class="k-authform">
 
+        <%- include('partials/trader-stage-field', { traderStage: '' }) %>
+
         <div class="k-fieldrow">
           <div class="k-field">
             <label class="k-fieldlabel" for="markets"><%= t('register.whatTrade') %></label>

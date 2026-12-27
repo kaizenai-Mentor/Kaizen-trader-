@@ -69,3 +69,32 @@ test('weekly controller carries privacy-safe prior focus, does not cache fallbac
     assert.equal(archive.length, 6);
   } finally { for (const [o,k,v] of originals) o[k] = v; }
 });
+
+test('weekly review sends journal aggregates and refreshes cache after a sample change', async () => {
+  const perf = require('../services/performanceStats');
+  const originals = [[User,'findById'], [Journal,'find'], [ScoreSnapshot,'find'], [MindState,'ensureForUser'], [Goal,'find'], [Memory,'findOne'], [Memory,'create'], [coach,'writeWeeklyLetter'], [perf,'loadJournalPerformance']].map(([o,k]) => [o,k,o[k]]);
+  let amount = 10, calls = 0;
+  const archive = [];
+  try {
+    User.findById = async () => ({ username: 'Kai', badges: [] });
+    Journal.find = () => chain([{ state: 'RECORDED', sessionType: 'LIVE', createdAt: new Date(), reportedChecks: {} }, { state: 'RECORDED', sessionType: 'LIVE', createdAt: new Date(), reportedChecks: {} }]);
+    ScoreSnapshot.find = () => chain([]); MindState.ensureForUser = async () => null; Goal.find = () => chain([]);
+    Memory.findOne = q => chain(q.sessionData ? archive.find(m => m.sessionData === q.sessionData) || null : null);
+    Memory.create = async m => { archive.push(m); };
+    perf.loadJournalPerformance = async (id, opts) => {
+      assert.equal(id, 'u1'); assert.ok(opts.weekStart instanceof Date);
+      return { status: 'partial', source: 'self-reported', week: { pnl: { currency: 'USD', amount }, pnl_r: 1, sample_size: 1 }, month: null, last_30_days: null };
+    };
+    coach.writeWeeklyLetter = async args => {
+      calls++; assert.equal(args.performanceStats.week.pnl.amount, amount);
+      args.onResult({ source: 'ai' }); args.onFocus('Review the plan.'); args.onNote('Review recorded results.'); return 'Review';
+    };
+    async function request() {
+      let result;
+      await controller.getWeekly({ session: { user: { id: 'u1' } } }, { render: (view, data) => { result = data; }, redirect: p => { throw Error('Unexpected redirect ' + p); } });
+      return result;
+    }
+    assert.equal((await request()).performanceStats.week.pnl.amount, 10); await request(); assert.equal(calls, 1);
+    amount = -20; assert.equal((await request()).performanceStats.week.pnl.amount, -20); assert.equal(calls, 2);
+  } finally { for (const [o,k,v] of originals) o[k] = v; }
+});

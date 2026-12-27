@@ -38,19 +38,19 @@ test('credential submission is rejected before broker data is touched', async ()
   const req = { body: { investorPassword: 'fictional' } };
   const res = { status(code) { this.code = code; return this; }, send(body) { this.body = body; return this; } };
   await controller.postImportBroker(req, res);
-  assert.equal(res.code, 400); assert.match(res.body, /not available/i);
+  assert.equal(res.code, 410); assert.match(res.body, /unavailable/i);
 });
 
 test('PDF labels the record honestly and never calls legacy matches verified', () => {
   const { generateDossierPdfBuffer } = require('../services/pdfDossier');
   const ds = buildAutoTraderDossier({ user: { username: 'Trader', brokerConnection: { active: true } }, sessions: [{ ...session, brokerVerification: { status: 'VERIFIED', tradeHash: 'old' } }] });
   const pdf = generateDossierPdfBuffer(ds).toString('utf8');
-  assert.match(pdf, /not independently broker verified/);
+  assert.match(pdf, /self-reported journal sessions/);
   assert.doesNotMatch(pdf, /BROKER-VERIFIED EXECUTION RECORD|VERIFIED PERFORMANCE/);
   assert.match(pdf, /Unavailable/);
 });
 
-test('sessions list shows possible report data but not a legacy verification badge', () => {
+test('sessions list hides retired import and legacy match data', () => {
   const ejs = require('ejs'); const fs = require('fs'); const path = require('path');
   const filename = path.resolve('views/sessions.ejs');
   const html = ejs.render(fs.readFileSync(filename, 'utf8'), {
@@ -62,9 +62,7 @@ test('sessions list shows possible report data but not a legacy verification bad
       { ...session, _id: 'session2', state: 'ANALYZED', brokerVerification: { status: 'VERIFIED', matchedInstrument: 'GBPUSD' } }
     ]
   }, { filename, includer: () => ({ template: '<!-- omitted -->' }) });
-  assert.match(html, /Possible report match: AUDJPY Sell/);
-  assert.match(html, /This is not broker verification/);
-  assert.doesNotMatch(html, /Possible report match: GBPUSD/);
+  assert.doesNotMatch(html, /Possible report match|broker-import|import-broker|brokerFile|brokerText|Sync Broker History/);
 });
 
 test('mobile and desktop text exports decode UTF-8 and UTF-16 without exposing binary data', () => {
@@ -82,30 +80,31 @@ test('mobile and desktop text exports decode UTF-8 and UTF-16 without exposing b
   assert.throws(() => decodeBrokerReport(Buffer.from([0, 1, 2, 3, 0, 4])), /invalid|unsupported/);
 });
 
-test('empty report receives a clear error before accessing a database', async () => {
-  const req = { body: {}, file: { buffer: Buffer.alloc(0) } };
-  const res = { status(code) { this.code = code; return this; }, send(body) { this.body = body; return this; } };
-  await controller.postImportBroker(req, res);
-  assert.equal(res.code, 400); assert.match(res.body, /empty/);
+test('retired import endpoint rejects all submissions without touching stored data', async () => {
+  const old = { brokerTrades: [{ instrument: 'AUDJPY' }], brokerVerification: { status: 'VERIFIED' } };
+  const before = JSON.stringify(old);
+  for (const req of [{ body: {} }, { body: { brokerText: report } }, { body: { investorPassword: 'fictional' }, file: { buffer: Buffer.from(report) } }]) {
+    const res = { status(code) { this.code = code; return this; }, send(body) { this.body = body; return this; } };
+    await controller.postImportBroker(req, res);
+    assert.equal(res.code, 410); assert.match(res.body, /unavailable/i);
+  }
+  assert.equal(JSON.stringify(old), before);
 });
 
-test('multipart report upload works with Android and desktop style UTF-16 text', async t => {
-  const express = require('express'); const multer = require('multer');
-  const User = require('../models/User'); const Journal = require('../models/Journal');
-  const oldUser = User.findById, oldFind = Journal.find;
-  const user = { _id: 'fictional', brokerTrades: [], async save() {} };
-  User.findById = async () => user;
-  Journal.find = () => ({ sort: async () => [] });
-  const app = express();
-  app.post('/import', multer({ storage: multer.memoryStorage() }).single('brokerFile'), (req, res) => {
-    req.session = { user: { id: 'fictional' } };
-    return controller.postImportBroker(req, res).catch(err => { res.status(500).send(err.message); });
-  });
-  const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
-  t.after(() => { server.close(); User.findById = oldUser; Journal.find = oldFind; });
-  const bytes = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(report, 'utf16le')]);
-  const body = new FormData(); body.append('brokerFile', new Blob([bytes], { type: 'text/html' }), 'Report.html');
-  const res = await fetch('http://127.0.0.1:' + server.address().port + '/import', { method: 'POST', body, redirect: 'manual' });
-  assert.equal(res.status, 302); assert.match(res.headers.get('location'), /imported=1/);
-  assert.equal(user.brokerTrades.length, 1); assert.equal(user.brokerTrades[0].instrument, 'AUDJPY');
+test('legacy broker records have no effect on dossier results', () => {
+  const inputs = { user: { username: 'Trader' }, sessions: [{ ...session, brokerVerification: { status: 'REPORT_MATCHED' } }] };
+  const plain = buildAutoTraderDossier(inputs);
+  const legacy = buildAutoTraderDossier({ ...inputs, user: { ...inputs.user, brokerConnection: { active: true }, brokerTrades: parseBrokerStatement(report) } });
+  assert.deepEqual(legacy, plain);
+});
+
+test('broker imports and matching are absent from active session paths and forms', () => {
+  const fs = require('fs');
+  const controllerSource = fs.readFileSync('controllers/sessionsController.js', 'utf8');
+  const routes = fs.readFileSync('routes/dashboard.js', 'utf8');
+  assert.doesNotMatch(controllerSource, /matchSessionWithBrokerHistory|getClaimedTradeHashes|brokerVerification\s*=/);
+  assert.doesNotMatch(routes, /uploadReport/);
+  for (const file of ['views/sessions.ejs', 'views/reputation.ejs']) {
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /import-broker|brokerText|brokerFile|Possible report matches|Sync Broker History/);
+  }
 });

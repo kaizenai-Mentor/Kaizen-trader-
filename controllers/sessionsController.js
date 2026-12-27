@@ -36,46 +36,6 @@ async function loadOwned(req, res) {
   return s;
 }
 
-// Track provisional report matches and reconcile duplicate claims on sequential requests.
-// Concurrent updates are not transactionally protected; none are broker verification.
-async function getClaimedTradeHashes(userId, excludeSessionId = null) {
-  const claimed = new Set();
-  try {
-    const verifiedDocs = await Journal.find({
-      userId,
-      'brokerVerification.status': 'REPORT_MATCHED',
-      'brokerVerification.tradeHash': { $exists: true, $ne: '' }
-    }).sort({ createdAt: 1 });
-
-    const seenHashes = new Set();
-    for (const doc of verifiedDocs) {
-      const h = String((doc.brokerVerification && doc.brokerVerification.tradeHash) || '').trim();
-      if (!h) continue;
-      if (seenHashes.has(h)) {
-        // Duplicate tradeHash on a later session: release it so 1-to-1 integrity holds
-        doc.brokerVerification = {
-          status: 'UNVERIFIED',
-          tradeHash: '',
-          matchedInstrument: '',
-          matchedDirection: '',
-          entryPrice: '',
-          exitPrice: '',
-          openTime: null,
-          closeTime: null,
-          verifiedAt: null
-        };
-        await doc.save().catch(() => {});
-        continue;
-      }
-      seenHashes.add(h);
-      if (!excludeSessionId || String(doc._id) !== String(excludeSessionId)) {
-        claimed.add(h);
-      }
-    }
-  } catch (_) { /* non-fatal */ }
-  return claimed;
-}
-
 function inferOutcomeFromNotesText(notes = '') {
   const s = String(notes || '');
   if (!s) return null;
@@ -95,15 +55,11 @@ function inferOutcomeFromNotesText(notes = '') {
 async function getSessions(req, res) {
   const userDoc = await User.findById(req.session.user.id);
   const system = await TradingSystem.ensureForUser(userDoc);
-  await getClaimedTradeHashes(req.session.user.id);
   const sessions = await Journal.find({ userId: req.session.user.id })
     .sort({ createdAt: -1 }).limit(60).lean();
   const openPlan = sessions.find(s => s.state === 'PLANNED');
-  const brokerTradesCount = (userDoc && Array.isArray(userDoc.brokerTrades)) ? userDoc.brokerTrades.length : 0;
-  const importedCount = req.query.imported !== undefined ? Number(req.query.imported) : null;
   res.render('sessions', {
     user: req.session.user, sessions, openPlan, system,
-    brokerTradesCount, importedCount,
     title: 'Sessions'
   });
 }
@@ -295,32 +251,6 @@ async function postRecord(req, res) {
   try {
     const userDoc = await User.findById(req.session.user.id);
     const system = await TradingSystem.ensureForUser(userDoc);
-
-    // Find a provisional report match at record time
-    if (session.sessionType === 'LIVE' && userDoc) {
-      const brokerVerify = require('../services/brokerVerify');
-      const claimedHashes = await getClaimedTradeHashes(req.session.user.id, session._id);
-      const bCheck = brokerVerify.matchSessionWithBrokerHistory(
-        session,
-        Array.isArray(userDoc.brokerTrades) ? userDoc.brokerTrades : [],
-        userDoc.brokerConnection || null,
-        claimedHashes
-      );
-      if (bCheck.matched && bCheck.matchedTrade) {
-        session.brokerVerification = {
-          status: 'REPORT_MATCHED',
-          tradeHash: bCheck.matchedTrade.tradeHash || '',
-          matchedInstrument: bCheck.matchedTrade.instrument || '',
-          matchedDirection: bCheck.matchedTrade.direction || '',
-          entryPrice: bCheck.matchedTrade.entryPrice || '',
-          exitPrice: bCheck.matchedTrade.exitPrice || '',
-          openTime: bCheck.matchedTrade.openTime || null,
-          closeTime: bCheck.matchedTrade.closeTime || null,
-          verifiedAt: new Date()
-        };
-        await session.save().catch(() => {});
-      }
-    }
 
     const all = await Journal.find({ userId: req.session.user.id, state: { $ne: 'PLANNED' } })
       .sort({ createdAt: -1 });
@@ -604,15 +534,16 @@ async function postReflect(req, res) {
       if (flushed.rest) send({ type: 'delta', text: flushed.rest });
     } catch (e) {
       console.error('AI coach stream unavailable.');
-      full = 'AI review is temporarily unavailable. This is a limited automated response.\n\n' + aiCoach.buildFallback(session);
-      send({ type: 'delta', text: full });
+      // Discard an incomplete provider response, including any extracted data.
+      full = '';
+      send({ type: 'reset', retrying: false });
     }
-    const visible = applyExtracted(full);
+    const visible = full.trim() ? applyExtracted(full) : '';
     session.aiAnalysis = visible;
-    session.state = 'ANALYZED';
+    if (visible) session.state = 'ANALYZED';
     await session.save();
-    await recomputeScoreAfterAnalysis();
-    send({ type: 'done', sessionId: String(session._id) });
+    if (visible) await recomputeScoreAfterAnalysis();
+    send({ type: 'done', sessionId: String(session._id), reviewAvailable: !!visible });
     return res.end();
   }
 
@@ -621,13 +552,13 @@ async function postReflect(req, res) {
     coaching = applyExtracted(await aiCoach.analyzeSession(coachArgs));
   } catch (e) {
     console.error('AI coach unavailable.');
-    coaching = 'AI review is temporarily unavailable. This is a limited automated response.\n\n' + aiCoach.buildFallback(session);
+    coaching = '';
   }
 
   session.aiAnalysis = coaching;
-  session.state = 'ANALYZED';
+  if (coaching.trim()) session.state = 'ANALYZED';
   await session.save();
-  await recomputeScoreAfterAnalysis();
+  if (coaching.trim()) await recomputeScoreAfterAnalysis();
 
   // Streaming path: the Reflect page fetches this and reveals the
   // analysis in place (Psychology-style); no-JS falls back to redirect.
@@ -657,7 +588,9 @@ async function getDetail(req, res) {
     session.plan.setup = setupName;
     dirty = true;
   }
-  if (ctx.isStudyOrBacktest && session.sessionType === 'LIVE') {
+  // Never reclassify a session with explicitly recorded trades based on
+  // ambiguous note keywords; doing so would hide them from performance.
+  if (ctx.isStudyOrBacktest && session.sessionType === 'LIVE' && !(session.performanceTrades && session.performanceTrades.length)) {
     session.sessionType = 'STUDY';
     if (!session.outcome || session.outcome === 'Pending') session.outcome = 'No Trade';
     dirty = true;
@@ -673,117 +606,26 @@ async function getDetail(req, res) {
     await session.save().catch(() => {});
   }
 
-  const [latest, recentSessions, userDoc, claimedHashes] = await Promise.all([
+  const [latest, recentSessions] = await Promise.all([
     ScoreSnapshot.findOne({ userId: req.session.user.id }).sort({ computedAt: -1 }).lean(),
-    Journal.find({ userId: req.session.user.id, _id: { $ne: session._id } }).sort({ createdAt: -1 }).limit(10).lean(),
-    User.findById(req.session.user.id).lean(),
-    getClaimedTradeHashes(req.session.user.id, session._id)
+    Journal.find({ userId: req.session.user.id, _id: { $ne: session._id } }).sort({ createdAt: -1 }).limit(10).lean()
   ]);
-  const brokerVerify = require('../services/brokerVerify');
-  const brokerTrades = (userDoc && Array.isArray(userDoc.brokerTrades)) ? userDoc.brokerTrades : [];
-  const brokerConn = (userDoc && userDoc.brokerConnection) ? userDoc.brokerConnection : null;
-  const brokerCheck = brokerVerify.matchSessionWithBrokerHistory(session, brokerTrades, brokerConn, claimedHashes);
-  if (brokerCheck.matched && (!session.brokerVerification || session.brokerVerification.status !== 'REPORT_MATCHED')) {
-    session.brokerVerification = {
-      status: 'REPORT_MATCHED',
-      tradeHash: brokerCheck.matchedTrade.tradeHash,
-      matchedInstrument: brokerCheck.matchedTrade.instrument,
-      matchedDirection: brokerCheck.matchedTrade.direction,
-      entryPrice: brokerCheck.matchedTrade.entryPrice,
-      exitPrice: brokerCheck.matchedTrade.exitPrice,
-      openTime: brokerCheck.matchedTrade.openTime,
-      closeTime: brokerCheck.matchedTrade.closeTime,
-      verifiedAt: new Date()
-    };
-    await session.save().catch(() => {});
-  }
   const chartImageCount = (Array.isArray(session.chartImages) && session.chartImages.length > 0)
     ? session.chartImages.filter(img => img && img.data).length
     : (session.hasChartImage ? 1 : 0);
-  const review = aiCoach.parseSessionReview(session.aiAnalysis, session, { recentSessions });
+  // Old outage fallbacks remain stored but are not displayed as AI reviews.
+  const analysis = String(session.aiAnalysis || '').trim();
+  const isOldFallback = /^AI review is temporarily unavailable\. This is a limited automated response\./.test(analysis);
+  const review = analysis && !isOldFallback ? aiCoach.parseSessionReview(analysis, session, { recentSessions }) : null;
   res.render('session-detail', {
-    user: req.session.user, session, score: latest, review, brokerCheck, chartImageCount,
+    user: req.session.user, session, score: latest, review, chartImageCount,
     dimensionLabels: DIMENSION_LABELS, title: 'Session'
   });
 }
 
-// ── BROKER REPORT IMPORT ──
+// Retire the old endpoint without deleting previously stored trader records.
 async function postImportBroker(req, res) {
-  // Never accept credentials until a real broker integration exists.
-  if (req.body.brokerApiKey || req.body.investorPassword) {
-    return res.status(400).send('Read-only broker connections are not available yet. Do not submit credentials.');
-  }
-  const brokerVerify = require('../services/brokerVerify');
-  let rawFile = '';
-  if (req.file) {
-    try {
-      rawFile = require('../services/brokerReportText').decodeBrokerReport(req.file.buffer);
-    } catch (_) {
-      return res.status(400).send('This report is empty or its text encoding is not supported. Please select a non-empty HTML or CSV report and try again.');
-    }
-  }
-  const rawBody = String(req.body.brokerText || '').trim();
-
-  const content = [rawFile, rawBody].filter(Boolean).join('\n');
-  const rawReturnTo = (req.body.returnTo && String(req.body.returnTo).startsWith('/'))
-    ? String(req.body.returnTo)
-    : '/dashboard/sessions';
-  const [basePath, hashFrag] = rawReturnTo.split('#');
-  const buildRedirect = (count) => {
-    const sep = basePath.includes('?') ? '&' : '?';
-    return `${basePath}${sep}imported=${count}${hashFrag ? '#' + hashFrag : ''}`;
-  };
-
-  if (!content) {
-    return res.redirect(buildRedirect(0));
-  }
-
-  const parsed = content
-    ? brokerVerify.parseBrokerStatement(content, (req.file && req.file.originalname) || '')
-    : [];
-  const userDoc = await User.findById(req.session.user.id);
-  if (!userDoc) return res.redirect('/dashboard/sessions');
-
-  const existing = Array.isArray(userDoc.brokerTrades) ? userDoc.brokerTrades : [];
-  const existingHashes = new Set(existing.map(t => t && t.tradeHash).filter(Boolean));
-  let added = 0;
-  for (const t of parsed) {
-    if (!existingHashes.has(t.tradeHash)) {
-      existing.push(t);
-      existingHashes.add(t.tradeHash);
-      added++;
-    }
-  }
-  userDoc.brokerTrades = existing.slice(-500);
-  await userDoc.save();
-
-  // Provisional matching for existing LIVE sessions.
-  const claimedHashes = await getClaimedTradeHashes(userDoc._id);
-  const liveSessions = await Journal.find({ userId: userDoc._id, sessionType: 'LIVE' }).sort({ createdAt: 1 });
-  for (const s of liveSessions) {
-    if (s.brokerVerification && s.brokerVerification.status === 'REPORT_MATCHED' && s.brokerVerification.tradeHash) {
-      claimedHashes.add(s.brokerVerification.tradeHash);
-      continue;
-    }
-    const m = brokerVerify.matchSessionWithBrokerHistory(s, userDoc.brokerTrades, userDoc.brokerConnection, claimedHashes);
-    if (m.matched && (!s.brokerVerification || s.brokerVerification.status !== 'REPORT_MATCHED')) {
-      s.brokerVerification = {
-        status: 'REPORT_MATCHED',
-        tradeHash: m.matchedTrade.tradeHash,
-        matchedInstrument: m.matchedTrade.instrument,
-        matchedDirection: m.matchedTrade.direction,
-        entryPrice: m.matchedTrade.entryPrice,
-        exitPrice: m.matchedTrade.exitPrice,
-        openTime: m.matchedTrade.openTime,
-        closeTime: m.matchedTrade.closeTime,
-        verifiedAt: new Date()
-      };
-      if (m.matchedTrade.tradeHash) claimedHashes.add(m.matchedTrade.tradeHash);
-      await s.save().catch(() => {});
-    }
-  }
-
-  return res.redirect(buildRedirect(added));
+  return res.status(410).send('Trade-history import is unavailable. Please use your journal sessions.');
 }
 
 // ── CHART SCREENSHOT ("THE CHART — AS RECORDED") ─────────────────

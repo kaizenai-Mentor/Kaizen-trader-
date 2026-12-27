@@ -88,6 +88,7 @@ test('heavy-stress outage fallback is caring and discloses unavailable provider'
 
 test('app integration flags unresolved method claims and score-outcome caveat', () => {
   const prompt = require('../services/tradeCoach').buildSystemPrompt();
-  assert.match(prompt, /meaning of ASM.*unverified/s);
+  assert.match(prompt, /owner identifies ASM as the Asian Map Model/);
+  assert.match(prompt, /mentor's markets or private rules as independently verified/);
   assert.match(prompt, /loss outcomes as context/);
 });

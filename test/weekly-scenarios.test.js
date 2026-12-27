@@ -10,7 +10,9 @@ const prompt = buildWeeklyLetterPrompt();
 test('39: no-session tier carries previous focus and asks for one easy action', () => {
   const d = buildWeeklyData({ weekSessions: [], lastWeekSessions: sessions(2), lastFocus: { text: 'Follow my plan', set_on: '2026-10-01' } });
   assert.equal(d.review_tier, 'none'); assert.equal(d.last_focus.text, 'Follow my plan');
-  assert.match(prompt, /even one short session is enough/); assert.match(prompt, /No scores and no claims about patterns this week/);
+  assert.match(prompt, /Encourage them to log a session when ready/); assert.match(prompt, /No scores and no claims about patterns this week/);
+  assert.match(prompt, /absence of entries does not mean no trading occurred/);
+  assert.match(prompt, /not proof that it was followed or still needs work/);
 });
 test('40: no previous information stays unknown rather than invented', () => {
   const d = buildWeeklyData({ weekSessions: [] });
@@ -20,7 +22,7 @@ test('40: no previous information stays unknown rather than invented', () => {
 test('41: one session retains prior context without score data', () => {
   const d = buildWeeklyData({ weekSessions: sessions(1), lastWeekSessions: sessions(2), lastNote: 'Earlier context.' });
   assert.equal(d.review_tier, 'one'); assert.equal(d.last_week_summary.sessions, 2); assert.equal(d.last_note, 'Earlier context.');
-  assert.ok(!('scores_this_week' in d)); assert.match(prompt, /One session is not a trend/);
+  assert.ok(!('scores_this_week' in d)); assert.match(prompt, /One entry is not a trend/);
 });
 test('42: two sessions request tentative wording, not stage progress', () => {
   const d = buildWeeklyData({ weekSessions: sessions(2) });
@@ -46,11 +48,11 @@ test('45: explicit stress flag passes only the flag and calls for care', () => {
 test('46: outcome goal is supplied as a goal and prompt asks for a process focus', () => {
   const d = buildWeeklyData({ weekSessions: sessions(3), goals: [{ title: 'make 5%', status: 'ACTIVE' }] });
   assert.equal(d.goals.goals[0].title, 'make 5%');
-  assert.match(prompt, /Never make the focus a profit target or an outcome/); assert.match(prompt, /turn it into the process action/);
+  assert.match(prompt, /Never make the focus a profit target or an outcome/); assert.match(prompt, /turn it into a suitable process action/);
 });
 test('47: absent sections remain unavailable and prompt requires skipping them', () => {
   const d = buildWeeklyData({ weekSessions: sessions(3) });
   for (const key of ['trades_this_week', 'last_focus_evidence', 'key_moments_gap', 'repeat_mistakes', 'stage', 'pnl_context']) assert.ok(!(key in d));
   assert.match(prompt, /skip any section that has no data/);
-  assert.deepEqual(fixtures.slice(38).map(f => f.id), [39,40,41,42,43,44,45,46,47]);
+  assert.deepEqual(fixtures.slice(38, 47).map(f => f.id), [39,40,41,42,43,44,45,46,47]);
 });

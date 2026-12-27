@@ -33,7 +33,8 @@ async function loadContext(userId) {
     Journal.find({ userId, createdAt: { $gte: since }, state: { $ne: 'PLANNED' } }, { createdAt: 1, state: 1, violations: 1 }).sort({ createdAt: -1 }).limit(500).lean().catch(() => null),
     ScoreSnapshot.find({ userId, computedAt: { $gte: scoreSince } }, { computedAt: 1, overall: 1, dimensions: 1 }).sort({ computedAt: -1 }).limit(200).lean().catch(() => null)
   ]);
-  return { user, sessions, system, mindState, goals, memories, historyCount, recentViolations, snapshots, now };
+  const performanceStats = await require('../services/performanceStats').loadJournalPerformance(userId, { now });
+  return { user, sessions, system, mindState, goals, memories, historyCount, recentViolations, snapshots, performanceStats, now };
 }
 
 // Context-aware openers from the trader's real situation.
@@ -207,7 +208,7 @@ async function postAsk(req, res) {
         for await (const chunk of tradeCoach.streamConverse({
           user: ctx.user, system: ctx.system, sessions: ctx.sessions,
           mindState: ctx.mindState, goals: ctx.goals, memories: ctx.memories,
-          coachingData: { historyCount: ctx.historyCount, recentViolations: ctx.recentViolations, snapshots: ctx.snapshots, now: ctx.now },
+          coachingData: { historyCount: ctx.historyCount, recentViolations: ctx.recentViolations, snapshots: ctx.snapshots, performanceStats: ctx.performanceStats, now: ctx.now },
           threadMessages: thread.messages.slice(0, -1),
           userMessage: message || (mode === 'quiz' ? 'Quiz me on my rules.' : ''),
           imageDataUrl, mode,
@@ -248,7 +249,7 @@ async function postAsk(req, res) {
     const result = await tradeCoach.converse({
       user: ctx.user, system: ctx.system, sessions: ctx.sessions,
       mindState: ctx.mindState, goals: ctx.goals, memories: ctx.memories,
-      coachingData: { historyCount: ctx.historyCount, recentViolations: ctx.recentViolations, snapshots: ctx.snapshots, now: ctx.now },
+      coachingData: { historyCount: ctx.historyCount, recentViolations: ctx.recentViolations, snapshots: ctx.snapshots, performanceStats: ctx.performanceStats, now: ctx.now },
       threadMessages: thread.messages.slice(0, -1),
       userMessage: message || (mode === 'quiz' ? 'Quiz me on my rules.' : ''),
       imageDataUrl, mode

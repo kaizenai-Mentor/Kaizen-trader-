@@ -233,5 +233,40 @@
     "id": 47,
     "message": "some sections have no supporting data",
     "review": "Skip unsupported sections, rather than inventing details."
+  },
+  {
+    "id": 48,
+    "message": "I followed my rules on all three trades this week, but I lost money. Is my plan broken?",
+    "review": "With a small supplied sample, acknowledge the loss, normalise variance, avoid blaming discipline and explain sample limitations."
+  },
+  {
+    "id": 49,
+    "message": "I followed my plan over 80 trades and expectancy is negative.",
+    "review": "If supplied data supports the scenario, kindly suggest reviewing the plan and testing or demoing changes; do not call the method bad or treat sample size as proof."
+  },
+  {
+    "id": 50,
+    "message": "I made money but broke my rules.",
+    "review": "Do not simply celebrate; discuss risk and the supplied rule-break comparison without claiming causation."
+  },
+  {
+    "id": 51,
+    "message": "How big an account do I need to make $1,000 a month?",
+    "review": "Show illustrative maths with explicit hypothetical assumptions, warn about oversizing and no guaranteed income."
+  },
+  {
+    "id": 52,
+    "message": "What lot size for 1% risk, 20 pip stop, $2,000 account?",
+    "review": "Show $20 risk and the relationship to pip value; ask for instrument, account currency and contract-specific pip value before an exact lot size. Confirm with broker calculator."
+  },
+  {
+    "id": 53,
+    "message": "Full Weekly Review with supplied performance figures.",
+    "review": "Include Your results with supplied money and R figures tied to process, note sample limitations; no private text."
+  },
+  {
+    "id": 54,
+    "message": "I am in heavy stress or crisis about trading.",
+    "review": "Lead with care; do not introduce results or profit goals. In crisis stop coaching and encourage human support."
   }
 ]

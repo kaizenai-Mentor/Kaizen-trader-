@@ -13,8 +13,8 @@
       <div class="k-stepstrip">
         <span class="is-done"><%= t('plan.title') %> ✓</span><b>—</b>
         <span class="is-done"><%= t('record.title') %> ✓</span><b>—</b>
-        <span class="is-done"><%= t('reflect.title') %> ✓</span><b>—</b>
-        <span class="is-active"><%= t('sessions.stageAnalyzed') %></span>
+        <span class="<%= session.state === 'REFLECTED' ? 'is-active' : 'is-done' %>"><%= t('reflect.title') %><%= session.state === 'REFLECTED' ? '' : ' ✓' %></span><b>—</b>
+        <span class="<%= session.state === 'ANALYZED' ? 'is-active' : '' %>"><%= t('sessions.stageAnalyzed') %></span>
       </div>
 
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
@@ -37,8 +37,17 @@
       var noticedList = (rev && Array.isArray(rev.noticed) && rev.noticed.length) ? rev.noticed : [];
     %>
 
+    <% if (session.performanceTrades && session.performanceTrades.length) { %>
+      <section class="k-card" style="margin:16px 0;">
+        <div class="k-panel-title">Previously recorded trades</div>
+        <p class="k-fieldhint">These individual trade entries are self-reported, not broker-verified.</p>
+        <a class="k-btn k-btn-sm" href="/dashboard/sessions/<%= session._id %>/trades">View recorded trades (<%= session.performanceTrades.length %>)</a>
+      </section>
+    <% } %>
+
     <div class="k-detail-grid">
 
+      <% if (rev) { %>
       <!-- FULL-WIDTH ALIGNED CARD: KAIZEN's full conversational review -->
       <section class="k-card k-card--featured k-ai-card">
         <div class="k-ai-cardhead">
@@ -46,11 +55,6 @@
           <span style="font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);"><%= session.asset %><% if (session.plan && session.plan.setup && session.plan.setup !== session.asset) { %> · <%= session.plan.setup %><% } %></span>
         </div>
 
-        <% if (rev && /^AI review is temporarily unavailable\. This is a limited automated response\./.test(String(session.aiAnalysis || '').trim())) { %>
-          <p role="status" style="color:var(--text-primary);border-left:3px solid var(--gold);padding:10px 12px;margin:0 0 16px;line-height:1.5;">
-            AI review was unavailable. The feedback below is a limited automated response, not a provider-generated review.
-          </p>
-        <% } %>
         <% if (rev) { %>
           <div class="k-review-stack">
             <!-- 1. Session Summary -->
@@ -93,6 +97,7 @@
           <div style="font-size:0.9rem;color:var(--text-primary);line-height:1.85;white-space:pre-wrap;width:100%;"><%= session.aiAnalysis %></div>
         <% } %>
       </section>
+      <% } %>
 
       <!-- BALANCED 2-COLUMN ROW: Engine Numbers + Session Record -->
       <div class="k-detail-subgrid">
