@@ -33,16 +33,11 @@
       <a href="/news" class="popup-item"><span class="popup-item-icon"><i data-feather="globe" width="14" height="14"></i></span> <%= t('nav.news') %></a>
     </div>
 
-    <!-- IDENTITY -->
-    <div class="popup-section">
-      <div class="popup-section-label"><%= t('nav.identity') %></div>
-      <a href="/za/reputation/<%= user.id %>" class="popup-item"><span class="popup-item-icon"><i data-feather="award" width="14" height="14"></i></span> <%= t('nav.reputation') %></a>
-    </div>
-
     <!-- SETTINGS -->
     <div class="popup-section">
       <div class="popup-section-label"><%= t('nav.settings') %></div>
       <a href="/settings/trading-system" class="popup-item"><span class="popup-item-icon"><i data-feather="sliders" width="14" height="14"></i></span> <%= t('nav.system') %></a>
+      <a href="/auth/delete-account" class="popup-item"><span class="popup-item-icon"><i data-feather="trash-2" width="14" height="14"></i></span> <%= t('rep.delete') %></a>
     </div>
 
     <!-- INFO -->
@@ -172,9 +167,9 @@
       <i data-feather="trending-up" width="17" height="17"></i>
       <span>Progress</span>
     </a>
-    <a href="/za/reputation/<%= user.id || user._id %>" class="k-mob-tab" data-tab-match="/za/reputation">
-      <i data-feather="award" width="17" height="17"></i>
-      <span>Dossier</span>
+    <a href="/chart" class="k-mob-tab" data-tab-match="^/chart(?:/|$)">
+      <i data-feather="bar-chart-2" width="17" height="17"></i>
+      <span><%= t('nav.chart') %></span>
     </a>
   </nav>
   <script>
@@ -231,13 +226,6 @@
           </div>
           <button type="submit" class="btn-primary"><%= t('nav.updatePassword') %></button>
         </form>
-      </div>
-      <div class="security-section" style="margin-top:24px;padding-top:24px;border-top:1px solid var(--border);">
-        <h4><%= t('nav.twoFactor') %></h4>
-        <p style="font-size:0.85rem;color:var(--ash);margin-bottom:14px;">
-          <%= t('nav.2faBlurb') %>
-        </p>
-        <button class="btn-outline btn-full"><%= t('nav.enable2FA') %></button>
       </div>
     </div>
   </div>

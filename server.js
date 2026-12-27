@@ -70,6 +70,8 @@ if (process.env.MONGODB_URI) {
   });
 }
 app.use(session(sessionOptions));
+// A deleted account must not remain usable through another existing session.
+app.use(require('./middleware/activeAccount'));
 
 // Auto logout after 2 hours inactivity
 app.use((req, res, next) => {

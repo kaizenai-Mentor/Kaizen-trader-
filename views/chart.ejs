@@ -23,21 +23,38 @@
   <script>
     (function () {
       var widget = null;
+      var chartGeneration = 0;
       function initChart() {
         var container = document.getElementById('tv-chart-container');
+        if (!container) return;
+        // The public TradingView embed does not reliably expose remove(). Give
+        // each instance a fresh host so an old iframe cannot cover the new one.
+        if (widget && typeof widget.remove === 'function') {
+          try { widget.remove(); } catch (_) {}
+        }
+        widget = null;
+        container.replaceChildren();
         if (!window.TradingView || !window.TradingView.widget) {
           container.textContent = 'Chart could not load. The TradingView feed is unreachable on this network.';
           return;
         }
-        if (widget) { try { widget.remove(); } catch (_) {} }
+        var host = document.createElement('div');
+        host.id = 'tv-chart-instance-' + (++chartGeneration);
+        host.style.width = '100%';
+        host.style.height = '100%';
+        container.appendChild(host);
         var dark = document.documentElement.getAttribute('data-theme') !== 'light';
-        widget = new TradingView.widget({
-          container_id: 'tv-chart-container', autosize: true, symbol: 'BINANCE:BTCUSDT',
-          interval: '60', timezone: 'Etc/UTC', theme: dark ? 'dark' : 'light',
-          style: '1', locale: 'en', toolbar_bg: dark ? '#0A0A0A' : '#f5f5f5',
-          enable_publishing: false, allow_symbol_change: true, save_image: true,
-          hide_top_toolbar: false, no_referral_id: true
-        });
+        try {
+          widget = new TradingView.widget({
+            container_id: host.id, autosize: true, symbol: 'BINANCE:BTCUSDT',
+            interval: '60', timezone: 'Etc/UTC', theme: dark ? 'dark' : 'light',
+            style: '1', locale: 'en', toolbar_bg: dark ? '#0A0A0A' : '#f5f5f5',
+            enable_publishing: false, allow_symbol_change: true, save_image: true,
+            hide_top_toolbar: false, no_referral_id: true
+          });
+        } catch (_) {
+          container.textContent = 'Chart could not load. The TradingView feed is unreachable on this network.';
+        }
       }
       window.__onThemeChange = initChart;
       initChart();

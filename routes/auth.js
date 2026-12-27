@@ -14,6 +14,7 @@ router.get('/login', authController.getLogin);
 router.post('/login', authController.postLogin);
 router.get('/logout', authController.logout);
 router.post('/change-password', protect, authController.changePassword);
+router.get('/delete-account', protect, authController.getDeleteAccount);
 router.post('/delete-account', protect, authController.deleteAccount);
 
 module.exports = router;

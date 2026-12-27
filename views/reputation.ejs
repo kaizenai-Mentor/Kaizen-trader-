@@ -76,7 +76,7 @@
       <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);">
         <div style="font-family:'DM Mono',monospace;font-size:0.56rem;letter-spacing:0.15em;text-transform:uppercase;color:#DC2626;margin-bottom:10px;display:flex;align-items:center;gap:6px;font-weight:600;">
           <i data-feather="alert-triangle" width="12" height="12"></i> <%= t('rep.danger') %></div>
-        <button onclick="if(confirm(<%- JSON.stringify(t('rep.deleteConfirm')).replace(/"/g, '&quot;') %>)) window.location='/auth/delete'" style="
+        <a href="/auth/delete-account" style="text-decoration:none;
           background:rgba(220,38,38,0.06);
           border:1px solid rgba(220,38,38,0.35);
           border-radius:10px;
@@ -91,7 +91,7 @@
           display:inline-flex;align-items:center;gap:6px;
           transition:all 0.2s;
         " onmouseover="this.style.background='rgba(220,38,38,0.12)'" onmouseout="this.style.background='rgba(220,38,38,0.06)'">
-          <i data-feather="trash-2" width="12" height="12"></i> <%= t('rep.delete') %></button>
+          <i data-feather="trash-2" width="12" height="12"></i> <%= t('rep.delete') %></a>
       </div>
     </section>
 
@@ -166,6 +166,7 @@
       </p>
     </section>
 
+    <% if (false) { /* Trader dossier is temporarily hidden; preserve the implementation for later. */ %>
     <%
       var minDossierReq = 10;
       var recDossierReq = 15;
@@ -431,6 +432,7 @@
         link.href = base + (params.length ? ('?' + params.join('&')) : '');
       }
     </script>
+    <% } %>
 
   </main>
 
