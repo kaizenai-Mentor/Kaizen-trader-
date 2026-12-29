@@ -28,9 +28,10 @@ test('whole-site journey: register → plan(custom risk) → record(screenshot) 
   process.env.MONGODB_URI = TEST_URI;
   process.env.PORT = '0';
   const mongoose = require('mongoose');
-  const app = require('../server');
-  await mongoose.connect(TEST_URI);
-  await mongoose.connection.dropDatabase();
+  const { prepareLiveJourney } = require('./helpers/prepareLiveJourney');
+  // The server starts its own connection on import. Connect first: a second
+  // mongoose.connect() while the first is pending does not wait for it.
+  const app = await prepareLiveJourney(mongoose, TEST_URI, () => require('../server'));
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));

@@ -40,11 +40,29 @@ env -i PATH="$PATH" HOME="$HOME" \
   npm run test:live
 ```
 
-Set `TEST_MONGODB_URI` privately before running this command. The testing
-workspace may have network restrictions preventing Atlas access; run from a
-trusted environment that can reach the disposable cluster. Review the test
-output and delete the disposable cluster when done. Do not use this command
-on production or grant test credentials access to production.
+Set `TEST_MONGODB_URI` privately before running this command. Make sure the
+repository has no `.env` file: the application loads it on startup even when
+`env -i` is used. Never put credentials in tracked files or share the URI.
+
+On Termux, the npm launcher or Node's test-runner subprocess may not work in a
+stripped environment. The same test file can be run directly without `npm` or
+`--test` (the file uses `node:test`):
+
+```sh
+env -i PATH="$PATH" HOME="$HOME" \
+  TEST_MONGODB_URI="$TEST_MONGODB_URI" \
+  TEST_MONGODB_DESTRUCTIVE_ACK=drop-only-this-test-database \
+  node --test-force-exit test/live-journey.test.js
+```
+
+The test must report the journey as passed, not skipped. An interruption or
+failure can leave fictional data behind; cleanup is not guaranteed in those
+cases. Clear the shell variable with `unset TEST_MONGODB_URI` afterward.
+
+The testing workspace may have network restrictions preventing Atlas access;
+run from a trusted environment that can reach the disposable cluster. Review
+the test output and delete the disposable cluster when done. Do not use this
+command on production or grant test credentials access to production.
 
 ## Release checks
 

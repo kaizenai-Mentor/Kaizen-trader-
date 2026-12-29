@@ -67,3 +67,31 @@ test('retained dossier endpoint rejects anyone other than its owner', async () =
   await downloadDossierPdf({ session: { user: { id: 'other-user' } }, params: { userId: 'owner-id' } }, res);
   assert.equal(status, 404);
 });
+
+test('live journey waits for initial connection and database cleanup before importing the app', async () => {
+  const { prepareLiveJourney } = require('./helpers/prepareLiveJourney');
+  const calls = [];
+  let finishConnect;
+  const connecting = new Promise(resolve => { finishConnect = resolve; });
+  const mongoose = {
+    connect(uri) { calls.push(['connect', uri]); return connecting; },
+    connection: { async dropDatabase() { calls.push(['dropDatabase']); } }
+  };
+  const app = {};
+  const preparing = prepareLiveJourney(mongoose, 'test-uri', () => { calls.push(['loadApp']); return app; });
+  assert.deepEqual(calls, [['connect', 'test-uri']]);
+  finishConnect();
+  assert.equal(await preparing, app);
+  assert.deepEqual(calls, [['connect', 'test-uri'], ['dropDatabase'], ['loadApp']]);
+});
+
+test('live journey never drops the database or loads the app when connection fails', async () => {
+  const { prepareLiveJourney } = require('./helpers/prepareLiveJourney');
+  const calls = [];
+  const mongoose = {
+    async connect() { throw new Error('fictional connection failure'); },
+    connection: { async dropDatabase() { calls.push('dropDatabase'); } }
+  };
+  await assert.rejects(prepareLiveJourney(mongoose, 'test-uri', () => calls.push('loadApp')), /fictional connection failure/);
+  assert.deepEqual(calls, []);
+});
