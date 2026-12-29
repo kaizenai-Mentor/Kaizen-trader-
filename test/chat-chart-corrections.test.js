@@ -16,7 +16,7 @@ test('chart uses the shared navbar and a responsive full-height chart', () => {
   assert.match(html, /id="tv-chart-container"/);
   assert.equal((html.match(/id="navPopup"/g) || []).length, 1);
   assert.doesNotMatch(html, /chart-topbar|chartThemeIcon/);
-  assert.match(html, /window\.__onThemeChange = initChart/);
+  assert.match(html, /window\.__onThemeChange = function/);
 });
 
 test('new and existing chat use streaming and new-thread metadata', () => {

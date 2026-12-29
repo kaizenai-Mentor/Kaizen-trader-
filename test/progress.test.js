@@ -123,3 +123,19 @@ test('sparkline points normalize into the viewBox', () => {
   assert.equal(sparklinePoints([]), '');
   assert.equal(sparklinePoints([{ v: 50 }], 100, 40), '50.0,20.0');
 });
+
+test('timeframe series retain only real latest snapshots, including zero', () => {
+  const { snapshotTimeframes } = require('../services/progress');
+  const input = [
+    { t: '2025-12-31T23:00:00Z', v: 0 },
+    { t: '2026-01-01T09:00:00Z', v: 40 },
+    { t: '2026-01-01T20:00:00Z', v: 42 },
+    { t: '2026-02-01T09:00:00Z', v: 50 }
+  ];
+  const series = snapshotTimeframes(input);
+  assert.deepEqual(series.daily.map(p => p.v), [0,42,50]);
+  assert.deepEqual(series.monthly.map(p => p.v), [0,42,50]);
+  assert.deepEqual(series.yearly.map(p => p.v), [0,50]);
+  assert.deepEqual(snapshotTimeframes([]), { daily: [], weekly: [], monthly: [], yearly: [] });
+  for (const points of Object.values(series)) for (const point of points) assert(input.some(p => p.v === point.v && +new Date(p.t) === +point.t));
+});

@@ -14,8 +14,8 @@ test('weekly review and both AI views opt into a desktop-wide mobile-safe worksp
   assert.match(read('views/kaizen-ai.ejs'), /<main class="k-flow k-flow--wide k-workspace-wide k-ai-stack"/);
   assert.match(read('views/kaizen-ai.ejs'), /<main class="k-flow k-flow--wide k-workspace-wide k-chatmain"/);
   assert.match(read('public/css/style.css'), /\.k-workspace-wide\s*\{\s*width:\s*100%;\s*max-width:\s*1200px;\s*box-sizing:\s*border-box;/);
-  assert.match(read('views/partials/head.ejs'), /style\.css\?v=10/);
-  assert.match(read('public/sw.js'), /style\.css\?v=10/);
+  assert.match(read('views/partials/head.ejs'), /style\.css\?v=11/);
+  assert.match(read('public/sw.js'), /style\.css\?v=11/);
 });
 
 test('2FA is not advertised while it is unavailable', () => {

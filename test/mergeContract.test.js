@@ -119,7 +119,7 @@ test('templates never glue labels to their numbers', () => {
     ['views/dashboard.ejs', /<%= totalSessions %> <%= t\('word\.session'\)/],
     ['views/dashboard.ejs', /<%= badgeCount %> <%= t\('word\.milestone'\)/],
     ['views/reputation.ejs', /<%= t\('rep\.basedOn'\) %> <%= totalSessions \|\| 0 %>/],
-    ['views/leaderboard.ejs', /<%= move\.overall\.delta %> <%= t\('prog\.in30'\)/],
+    ['views/leaderboard.ejs', /<%= move\.overall\.delta %> since <%= move\.comparedAt/],
     ['views/journal.ejs', /journals\.length : 0 %> <%= t\('journal\.entries'\)/],
     ['views/kaizen-ai.ejs', /<%= thr\.messageCount %> <%= t\('ai\.messageWord'\)/],
     ['views/session-detail.ejs', /<%= session\.asset %> <%= t\('detail\.closed'\)/],
@@ -131,8 +131,8 @@ test('templates never glue labels to their numbers', () => {
 });
 
 test('reputation counts sessions with the real Journal field', () => {
-  const src = read('controllers/zaController.js');
-  assert.strictEqual((src.match(/countDocuments\(\{ userId: user\._id \}\)/g) || []).length, 2);
+  const src = read('controllers/reputationController.js');
+  assert.strictEqual((src.match(/countDocuments\(\{ userId: user\._id \}\)/g) || []).length, 1);
   assert.ok(!/countDocuments\(\{ user: user\._id \}\)/.test(src), 'stale field still present');
 });
 

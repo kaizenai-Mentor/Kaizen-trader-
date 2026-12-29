@@ -195,7 +195,7 @@ const saveDrawings = async (req, res) => {
     await Drawing.findOneAndUpdate(
       { userId, asset, timeframe },
       { userId, asset, timeframe, drawings, updatedAt: new Date() },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     res.json({ success: true });

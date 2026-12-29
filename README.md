@@ -87,12 +87,11 @@ deterministic fallbacks without an API key). Conversations are private,
 never counted as sessions, and archived in Memories.
 
 ### Identity & Verification (optional)
-- Stacks wallet connection with cryptographic ownership proof
+- Former Stacks wallet connections are discontinued; historical records remain subject to account deletion
   (server-side recovery; addresses AES-256-GCM encrypted, HMAC
   fingerprint lookups, hashed nonces, versioned consent records)
 - Mantle (testnet) records for earned credentials — KAIZEN calculates
   off-chain; the chain only records. Journal text never touches a chain
-- Zero Authority as optional external Web3 reputation
 
 ### Site-wide announcement ticker
 Slim news-style bar above the navbar — megaphone at the entry side,
@@ -120,7 +119,7 @@ The V2 rebuild is specified in-repo, in order:
 
 ## Tech Stack
 Node.js · Express · MongoDB Atlas · EJS · Anthropic Claude (analysis
-coach) · Solidity · @stacks/connect
+coach) · Solidity
 
 ## Tests
 ```
@@ -139,15 +138,9 @@ honestly as testnet in all user-facing copy)
 ## Run Locally
 ```
 npm install
-npm run build:wallet-bundle   # only needed if src/wallet-bundle.js changes
 npm start                     # requires MONGODB_URI (see .env.example)
 node scripts/dev-preview.js   # local page preview without a database
 ```
-
-Required env vars for wallet features (see `.env.example`):
-- `KAIZEN_WALLET_ENCRYPTION_KEY` — 32 bytes hex (`openssl rand -hex 32`)
-- `KAIZEN_WALLET_HMAC_SECRET` — long random string (`openssl rand -hex 24`)
-- `STACKS_NETWORK` — `mainnet` (default) or `testnet`
 
 ## Live
 https://kaizen-trader.onrender.com

@@ -394,7 +394,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:20px;padding-top:16px;border-top:1px dashed rgba(244,248,251,0.16);">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <% if (isDossierUnlocked) { %>
-            <a id="dossier-pdf-link" href="/za/reputation/<%= profileUser._id %>/dossier.pdf" download="KAIZEN-Trader-Certificate-<%= ds.username %>.pdf" class="btn-primary" style="font-size:0.82rem;padding:12px 22px;text-decoration:none;display:inline-flex;align-items:center;gap:8px;">
+            <a id="dossier-pdf-link" href="/reputation/<%= profileUser._id %>/dossier.pdf" download="KAIZEN-Trader-Certificate-<%= ds.username %>.pdf" class="btn-primary" style="font-size:0.82rem;padding:12px 22px;text-decoration:none;display:inline-flex;align-items:center;gap:8px;">
               <i data-feather="download" width="14" height="14"></i> Download Certificate &amp; Dossier as PDF
             </a>
           <% } else { %>
@@ -419,7 +419,7 @@
       function updatePdfDownloadHref() {
         var link = document.getElementById('dossier-pdf-link');
         if (!link) return;
-        var base = '/za/reputation/<%= profileUser._id %>/dossier.pdf';
+        var base = '/reputation/<%= profileUser._id %>/dossier.pdf';
         var params = [];
         var p = document.getElementById('chk-redact-pairs');
         var d = document.getElementById('chk-redact-dates');
@@ -437,7 +437,7 @@
   </main>
 
   <%- include('partials/footer') %>
-  <script src="/js/app.js"></script>
+  <script src="/js/app.js?v=9"></script>
   <script>if (window.feather) feather.replace();</script>
 </body>
 </html>

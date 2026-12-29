@@ -44,7 +44,7 @@
       var overallScoreVal = (typeof calculatedKaizenScore !== 'undefined' && calculatedKaizenScore != null)
         ? calculatedKaizenScore
         : (move && move.overall && move.overall.now != null ? move.overall.now : null);
-      var plotPts = (typeof chartPoints !== 'undefined' && chartPoints && chartPoints.length)
+      var plotPts = (typeof chartPoints !== 'undefined' && Array.isArray(chartPoints))
         ? chartPoints
         : (points || []);
     %>
@@ -55,14 +55,15 @@
         <span><%= t('prog.dimMove') %></span>
         <span style="font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-secondary);">All 5 Dimensions Explained · Feeds Overall KAIZEN Score</span>
       </div>
+      <p class="k-fieldhint">Estimates use session evidence, which may include inferred or defaulted checks. They are not broker-verified.</p>
       <div class="k-dimrows">
         <%
           var fallbackBriefs = {
-            process: 'Measures how consistently you declare a pre-session plan and follow your written trading system.',
-            risk: 'Measures whether you respect your predefined risk per trade and stay within your daily trade limit.',
-            execution: 'Measures whether your actual entries match the entry criteria and checklist you locked in beforehand.',
-            behavior: 'Measures emotional composure before and during sessions, especially in the window right after a loss.',
-            learning: 'Measures reflection depth, consistency across sessions, and how quickly you correct a breakdown.'
+            process: 'Estimates planning and plan-following from available session evidence.',
+            risk: 'Estimates risk-related behavior from available session checks and the scoring rules.',
+            execution: 'Estimates entry execution using available session-level checks.',
+            behavior: 'Estimates behavioral patterns using journal evidence and the scoring rules.',
+            learning: 'Estimates reflection and learning from available session evidence.'
           };
         %>
         <% dimOrder.forEach(function(k){ %>
@@ -118,11 +119,11 @@
               <% if (move.overall.same) { %>
                 <span class="k-deltachip is-flat"><%= t('prog.firstReading') %></span>
               <% } else if (move.overall.delta > 0) { %>
-                <span class="k-deltachip is-up">▲ +<%= move.overall.delta %> <%= t('prog.in30') %></span>
+                <span class="k-deltachip is-up">▲ +<%= move.overall.delta %> since <%= move.comparedAt ? new Date(move.comparedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : 'the earlier snapshot' %></span>
               <% } else if (move.overall.delta < 0) { %>
-                <span class="k-deltachip is-down">▼ <%= move.overall.delta %> <%= t('prog.in30') %></span>
+                <span class="k-deltachip is-down">▼ <%= move.overall.delta %> since <%= move.comparedAt ? new Date(move.comparedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : 'the earlier snapshot' %></span>
               <% } else { %>
-                <span class="k-deltachip is-flat"><%= t('prog.flat30') %></span>
+                <span class="k-deltachip is-flat">± 0 since <%= move.comparedAt ? new Date(move.comparedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : 'the earlier snapshot' %></span>
               <% } %>
             <% } else { %>
               <span class="k-deltachip is-flat">Composite 5 Dimension Calculation</span>
@@ -142,6 +143,8 @@
 
       <!-- TAB VIEW 1: OVERALL PROGRESS TRAJECTORY CHART -->
       <div class="k-chart-pane" id="chartPaneTrajectory">
+        <% if (plotPts.length) { %>
+        <p class="k-fieldhint">The last recorded score snapshot in each UTC day, week, month or year. Missing periods are not estimated. O/H/L/C summarize the displayed snapshots, not market prices.</p>
         <div style="background:#0A0A0A;border:1px solid #232B33;border-radius:14px;padding:18px 20px 14px;color:#F4F8FB;">
           <!-- Crypto / Forex Style Header + Timeframe Switcher (1D · 1W · 1M · 1Y) -->
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -162,23 +165,8 @@
             var padLeft = 38, padRight = 18, padTop = 24, padBot = 22;
             var plotW = cW - padLeft - padRight;
             var plotH = cH - padTop - padBot;
-            var series = plotPts && plotPts.length >= 2
-              ? plotPts
-              : (overallScoreVal != null
-                ? [
-                    { t: new Date(Date.now() - 14 * 86400000), v: Math.max(30, overallScoreVal - 5) },
-                    { t: new Date(Date.now() - 10 * 86400000), v: Math.max(30, overallScoreVal - 2) },
-                    { t: new Date(Date.now() - 6 * 86400000), v: Math.max(30, overallScoreVal - 4) },
-                    { t: new Date(Date.now() - 3 * 86400000), v: Math.max(30, overallScoreVal - 1) },
-                    { t: new Date(), v: overallScoreVal }
-                  ]
-                : [
-                    { t: new Date(Date.now() - 10 * 86400000), v: 46 },
-                    { t: new Date(Date.now() - 7 * 86400000), v: 50 },
-                    { t: new Date(Date.now() - 4 * 86400000), v: 48 },
-                    { t: new Date(), v: 52 }
-                  ]);
-            var vals = series.map(function(p){ return Number(p.v) || 50; });
+            var series = (typeof timeframeSeries !== 'undefined' && timeframeSeries && timeframeSeries.daily && timeframeSeries.daily.length) ? timeframeSeries.daily : plotPts;
+            var vals = series.map(function(p){ return Number(p.v); });
             var rawMin = Math.min.apply(null, vals);
             var rawMax = Math.max.apply(null, vals);
             var openVal = vals[0];
@@ -254,6 +242,9 @@
         </div>
         <% if (points.length < 2) { %>
           <div class="k-fieldhint" style="margin-top:8px;"><%= t('prog.oneReading') %></div>
+        <% } %>
+        <% } else { %>
+          <p class="k-fieldhint">No recorded score snapshots are available yet.</p>
         <% } %>
       </div>
 
@@ -370,7 +361,7 @@
 
   <%- include('partials/footer') %>
   <script src="/js/v2-reveal.js"></script>
-  <script src="/js/app.js"></script>
+  <script src="/js/app.js?v=9"></script>
   <script>
     (function () {
       var tabs = document.querySelectorAll('[data-chart-view]');
@@ -402,9 +393,9 @@
         var plotW = cW - padLeft - padRight, plotH = cH - padTop - padBot;
 
         function renderTimeframe(tfKey, tfLabel) {
-          var arr = (tfMap && Array.isArray(tfMap[tfKey]) && tfMap[tfKey].length >= 2) ? tfMap[tfKey] : null;
+          var arr = (tfMap && Array.isArray(tfMap[tfKey]) && tfMap[tfKey].length >= 1) ? tfMap[tfKey] : null;
           if (!arr) return;
-          var vals = arr.map(function (p) { return Number(p.v) || 50; });
+          var vals = arr.map(function (p) { return Number(p.v); });
           var rawMin = Math.min.apply(null, vals);
           var rawMax = Math.max.apply(null, vals);
           var openVal = vals[0];

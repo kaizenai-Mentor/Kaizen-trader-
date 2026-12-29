@@ -2,14 +2,14 @@
  * KAIZEN Mobile App Service Worker (PWA + Capacitor Shell Cache)
  * Network-first for dynamic pages/API, cache-fallback for core static assets.
  */
-const CACHE_NAME = 'kaizen-mobile-v13';
+const CACHE_NAME = 'kaizen-mobile-v16';
 const STATIC_ASSETS = [
   '/',
   '/dashboard',
-  '/css/style.css?v=10',
+  '/css/style.css?v=11',
   '/js/feather.min.js',
   '/js/app.js',
-  '/js/app.js?v=8',
+  '/js/app.js?v=9',
   '/js/session-review-reveal.js?v=1',
   '/js/voice-input.js?v=4',
   '/js/session-image-picker.js?v=2',

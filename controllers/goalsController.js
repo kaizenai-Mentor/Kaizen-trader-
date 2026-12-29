@@ -10,7 +10,7 @@ const User = require('../models/User');
 const Journal = require('../models/Journal');
 const TradingSystem = require('../models/TradingSystem');
 const Goal = require('../models/Goal');
-const goalGuidance = require('../services/goalGuidance');
+const goalGuidanceCache = require('../services/goalGuidanceCache');
 
 const STATUSES = ['ACTIVE', 'PAUSED', 'ACHIEVED', 'ARCHIVED'];
 
@@ -71,7 +71,7 @@ async function getDetail(req, res) {
     const goal = await Goal.findOne({ _id: req.params.id, userId: userId(req) }).lean();
     if (!goal) return res.redirect('/goals');
     const ctx = await loadContext(userId(req));
-    const guidance = await goalGuidance.guide(Object.assign({ goal }, ctx));
+    const guidance = await goalGuidanceCache.getOrCreate({ Goal, goal, userId: userId(req), ctx });
     res.render('goal-detail', {
       user: req.session.user,
       goal,

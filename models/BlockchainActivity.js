@@ -54,7 +54,7 @@ const blockchainActivitySchema = new mongoose.Schema(
     // Contract call metadata (only for contract_call / smart_contract txs).
     contractId: { type: String, default: null },
     functionName: { type: String, default: null },
-    // Deterministic classification (see config/protocols.js).
+    // Historical classification from the retired wallet indexer.
     protocolKey: { type: String, default: null }, // 'alex' | 'bitflow' | ... | null
     protocolName: { type: String, default: 'Other' },
     protocolCategory: { type: String, default: 'unknown' },
