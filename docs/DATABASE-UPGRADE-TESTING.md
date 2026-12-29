@@ -64,6 +64,39 @@ run from a trusted environment that can reach the disposable cluster. Review
 the test output and delete the disposable cluster when done. Do not use this
 command on production or grant test credentials access to production.
 
+## Legacy session compatibility check
+
+This optional, separate check creates a **fictional** user and signed session
+using connect-mongo 5.1.0 with MongoDB driver 6.21.0, exits that process, then
+starts the upgraded application using connect-mongo 6.0.0 and MongoDB driver
+7.9.1. It checks that the upgraded app accepts the old cookie, logout removes
+that session, and the cookie cannot be reused. It attempts to delete only the
+specific fictional user and session it created, not the whole database. Failed
+or interrupted tests can leave test data behind.
+
+The legacy packages are installed only in the isolated test fixture, not in the
+application dependency tree. They contain known critical vulnerabilities and
+must never be used with production data, credentials, or deployments. Use
+short-lived test-only credentials with a separately verified disposable cluster;
+remove the test user and IP access afterward. This test does not establish that
+every production session, cookie, configuration or deployment will work.
+
+From the repository root, with no `.env` file and `TEST_MONGODB_URI` set
+privately to the verified disposable database:
+
+```sh
+npm ci --prefix test/fixtures/legacy-session-store --ignore-scripts --no-audit --no-fund
+TEST_MONGODB_DESTRUCTIVE_ACK=drop-only-this-test-database sh scripts/test-session-upgrade.sh
+unset TEST_MONGODB_URI
+```
+
+The first command installs only the isolated legacy fixture. The second runs
+both phases in separate processes and removes its private fictional cookie file
+and its test records on normal completion. The URI is not placed in the
+fixture file, and the script must not print credentials. This test does not drop
+a database, but shares the destructive test guard and acknowledgement because it
+writes to and deletes from the named test database.
+
 ## Release checks
 
 Confirm deployment Node >=20.19, MongoDB server/driver compatibility and the
