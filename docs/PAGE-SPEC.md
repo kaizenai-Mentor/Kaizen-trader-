@@ -73,7 +73,7 @@ treatment specified here) · 🔨 REBUILD (page must be rebuilt to the spec belo
 | Weekly Report | `/weekly-summary` | ✅ LIVE (rewired) | see git log (§4.2) |
 | Chart | `/chart` | 🔁 CARRIED (kept) | this doc §4.1 |
 | Market News | `/news` | 🔁 CARRIED (kept) | this doc §4.3 |
-| Wallets & Verification | `/za/reputation/:id` | 🔁 CARRIED | this doc §5 |
+| Reputation | Hidden from navigation | ⏸️ RETAINED | this doc §5 |
 | Public pages | `/`, `/about`, `/services`, `/terms`, `/help`, `/support` | ✅ approved (public phase) | `4b18555` |
 
 ---
@@ -545,29 +545,13 @@ NOT KAIZEN analysis — labeled "market data, not advice."
 
 ---
 
-# 5. IDENTITY PILLAR — WALLETS & VERIFICATION — `/za/reputation/:id` 🔁 CARRIED
+# 5. IDENTITY AND REPUTATION — RETAINED, HIDDEN
 
-**Purpose.** One page (per App.js): connected wallets (private by default),
-credentials + Mantle records (testnet clearly labeled), optional ZA reputation
-and its bounties. No blockchain jargon in the UI.
-
-**V2 deltas.** Nav label "Wallets & Verification"; bounties reachable from here
-(not top-level nav); reputation labeled as verification evidence — never skill,
-never trading performance. Carried V1 functionality otherwise; rebuild deferred
-with the Trader Profile phase.
-
-**Locked roadmap anchors (docs/VISION.md):**
-- The **evidence ladder** frames this page: L1 self-reported → L2
-  KAIZEN-observed → L3 externally verified → L4 real-capital history. The page
-  communicates which rungs a trader stands on; the score already separates
-  declared vs extracted evidence (evidenceMix).
-- **One universal wallet interface** over time — Stacks now, EVM and other
-  networks later; private by default always.
-- **Mantle records credentials; it never calculates anything.**
-- Stage 4 **credential names**: Process Discipline, Risk Management,
-  Consistency, Improvement, Rule Adherence, Long-Term Development — each states
-  what was demonstrated and the evidence behind it. Never a profitability claim.
-- Token ownership can never raise reputation (if a token ever exists).
+The Trader Dossier and reputation code are retained for possible future use but
+are hidden from navigation. They must not be presented as currently available.
+The former external reputation and wallet integrations have been removed.
+Mantle integration remains independent and must not be presented as independent
+verification of self-reported records.
 
 ---
 

@@ -117,10 +117,6 @@ const UserSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  zaUserId: {
-    type: String,
-    default: ''
-  },
   createdAt: {
     type: Date,
     default: Date.now

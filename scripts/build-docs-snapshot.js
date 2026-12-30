@@ -68,7 +68,6 @@ const REWRITES = [
   [/href="\/weekly-summary"/g, 'href="weekly-summary.html"'],
   [/href="\/improve"/g, 'href="weekly-summary.html"'],
   [/href="\/goals"/g, 'href="goals.html"'],
-  [/href="\/za\/reputation\/[^"]*"/g, 'href="reputation.html"'],
   [/href="\/settings\/trading-system"/g, 'href="trading-system.html"'],
   [/href="\/auth\/login"/g, 'href="login.html"'],
   [/href="\/auth\/register"/g, 'href="register.html"'],

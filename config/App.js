@@ -1,3 +1,5 @@
+[Historical planning document: superseded by the current implementation and the retired integrations cleanup.]
+
 KAIZEN V2 — IN-APP STEP 1: THE FROZEN APP EXPERIENCE
 
 The public pages told the story. The app has to live it. This document freezes
@@ -32,10 +34,6 @@ trading-style.ejs      /settings/...      Form: risk per trade, drawdown,      R
                                           triggers, markets
 news.ejs (109)         /news              Market news feed                     KEEP (demote from nav)
 chart.ejs (614)        /chart             TradingView chart + drawings         KEEP (light restyle)
-bounties.ejs (98)      /za/bounties       ZA DAO bounties list ("Discipline    MOVE → under Identity
-                                          Challenges")                         & Verification/ZA
-reputation.ejs (452)   /za/reputation/:u  Wallet, ZA profile, Mantle stats     REBUILD → Identity &
-                                                                               Verification
 public-profile.ejs     /reputation/:userId Public trader profile               DEFER (Trader Profile
 (283)                                                                      is a later phase);
                                                                             strings renamed only
@@ -87,7 +85,7 @@ Primary nav groups (popup menu rebuilt to this):
   IMPROVE      Dashboard · Sessions · My Progress
   COACH        KAIZEN AI · Psychology · Memories
   TOOLS        Chart · Weekly Report
-  IDENTITY     Wallets & Verification (incl. ZA reputation + bounties)
+  IDENTITY     Reputation tools (hidden until reconsidered)
   SETTINGS     My Trading System · Account & Security
   INFO         Help · Support · About · Services
 
@@ -240,9 +238,9 @@ WEEKLY REPORT — the weekly digest, renamed terminology, kept.
 
 CHART — TradingView tool, kept.
 
-IDENTITY & VERIFICATION (was reputation.ejs) — one page: connected wallets
-(private by default), credentials + Mantle records (testnet labeled),
-optional ZA reputation and its bounties. No blockchain jargon in the UI.
+IDENTITY & REPUTATION — retained code is hidden from navigation. Mantle
+records, where available, are testnet-labeled and do not independently
+verify self-reported trading data.
 
 MY TRADING SYSTEM (was trading-style.ejs) — the system editor with version
 history: "your rules, evolved."

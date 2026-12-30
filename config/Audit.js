@@ -1,3 +1,5 @@
+[Historical planning document: superseded by the current implementation and the retired integrations cleanup.]
+
 KAIZEN V2 — PUBLIC PAGES AUDIT (STEP 2)
 
 This is the section-by-section audit of the five public pages against the frozen V2 definition (config/New.js + config/Start.js), performed before any rewriting, per the agreed working protocol:
@@ -33,7 +35,6 @@ FIVE SCORE DIMENSIONS (canonical, no other list):
 BLOCKCHAIN ROLES (frozen):
 Stacks  → wallet/identity infrastructure (one option among several)
 Mantle  → credential records (KAIZEN calculates off-chain; Mantle only records)
-ZA DAO  → optional external Web3 reputation, never mandatory, never in the score
 
 LEADERBOARD:
 No traditional "highest score" leaderboard. Optional behavioral challenges
@@ -88,7 +89,7 @@ PAGE 1 — welcome.ejs
 VERDICT: KEEP
 Already the right idea. Improvement, daily. No change needed.
 
-1.2 Live badge: "Now Live · Powered by Zero Authority DAO & Mantle"
+1.2 Former blockchain-focused live badge
 VERDICT: CHANGE
 Blockchain is in the first thing a visitor sees. Frozen rule: the user doesn't
 need to care about blockchain to use KAIZEN. Replace with something about the
@@ -139,18 +140,16 @@ This is exactly "bait, not confusion": concrete, specific, real-looking.
 (Define Your Rules → Log Every Session → KAIZEN AI Responds → Track Your Growth)
 VERDICT: CHANGE
 The steps exist but don't match the frozen core loop, and step 4 currently
-ends with "Earn verifiable on-chain reputation through ZA DAO" — which puts
-ZA in the payoff position of the whole journey. Frozen rule: ZA is optional
-and external. Rewrite the four steps to mirror
+ends with a blockchain-focused payoff. Rewrite the four steps to mirror
 PLAN → TRADE → REFLECT → ANALYZE → IMPROVE, ending on the score and
 improvement, not on a DAO. Credentials may appear as the *later* consequence.
 
 1.10 "What KAIZEN AI Tracks" — Rule Compliance / Emotional Triggers /
 Technical Execution Quality / Discipline Score Progression / On-Chain
-Reputation via ZA DAO & Mantle
+On-chain reputation
 VERDICT: KEEP the section, REMOVE the fifth item
 First four items are the Behavioral Intelligence phase, keep them (rename the
-score item). The fifth item ("On-Chain Reputation via ZA DAO & Mantle") is
+score item). The fifth item ("On-Chain On-chain reputation") is
 infrastructure, not something the AI tracks — remove it from this list.
 "Patterns your P&L will never show. Only your journal can reveal them."
 is an excellent line. Keep.
@@ -209,15 +208,11 @@ VERDICT: KEEP
 Perfect. Psychology coach is on the KEEP list.
 
 2.6 Pillar 3: "Dual On-Chain Reputation"
-("KAIZEN is the first trading discipline platform with dual blockchain
-reputation... ZA DAO on Stacks records your discipline milestones and trading
-credentials. Mantle records KAIZEN AI's own performance...")
+(The former copy described two blockchain reputation integrations.)
 VERDICT: CHANGE (full rewrite)
 Three problems:
 - It positions blockchain as a top-3 differentiator (de-emphasize rule).
-- It assigns the WRONG roles: frozen says Stacks = wallet identity,
-  Mantle = credential records, ZA = optional external Web3 reputation.
-  The current text has ZA recording credentials on Stacks.
+- It assigns the wrong infrastructure roles to credential recording.
 - "Dual blockchain reputation" as a phrase is Web3-first language.
 Replace with a "Progress You Can Prove" pillar: your improvement becomes a
 record → credentials → optionally verifiable. Blockchain is the plumbing,
@@ -227,14 +222,13 @@ one sentence maximum.
 VERDICT: KEEP
 Honest founder story. Helps, doesn't impress. Keep.
 
-2.8 "On-Chain Integrations" section (ZA DAO card + Mantle
+2.8 "On-Chain Integrations" section (former external reputation card + Mantle
 "AI Performance Benchmarking" card, Sepolia testnet link)
 VERDICT: CHANGE (rebuild as "Identity & Verification")
 Rebuild as the frozen wallet story:
 - Connect your wallets (Stacks, Ethereum, and more) — optional, private
   by default.
 - Credentials are recorded on Mantle so they can be independently verified.
-- Zero Authority is an optional Web3 reputation link, not part of KAIZEN.
 Also: the Mantle link currently points at the Sepolia TESTNET explorer —
 either label it testnet honestly or remove the link until mainnet.
 
@@ -334,7 +328,7 @@ VERDICT: KEEP
 
 3.14 "On-Chain Reputation — Dual Blockchain" section
 VERDICT: CHANGE (rebuild)
-Same as About 2.8: wrong roles (ZA listed as "Trader Credentials" issuer),
+Same as About 2.8: wrong roles in the former external reputation integration,
 "dual blockchain" headline, testnet links. Rebuild as one honest
 "Verification" section per the frozen roles.
 
@@ -362,8 +356,7 @@ VERDICT: KEEP
 4.2 §2 What KAIZEN Is
 VERDICT: CHANGE (light)
 - "Discipline Score" → "KAIZEN Score."
-- "View on-chain reputation data linked to ZA DAO and Mantle" → reword to
-  frozen roles; ZA is optional.
+- Reword the former on-chain reputation claim to reflect the limited role of Mantle.
 - "community leaderboard" → remove/replace with progress tracking +
   optional challenges.
 
@@ -397,7 +390,6 @@ Good, accurate, keeps user ownership.
 VERDICT: CHANGE (moderate)
 - Rename score; reword Mantle paragraph to frozen role (credential records,
   hashed/anonymized — the current honesty there is good, keep it).
-- ZA paragraph: reframe as optional external Web3 reputation link.
 - ADD: wallet verification. Stacks wallet connect is LIVE in code but
   completely unaddressed in Terms — what connecting means, that addresses
   are stored encrypted, that it's optional and revocable.
@@ -440,7 +432,7 @@ the challenges/progress framing.
 
 5.4 §4 Third-Party Processing
 VERDICT: KEEP + ADD
-The Anthropic/MongoDB/Google/Resend/ZA/Mantle descriptions are good and
+The Anthropic/MongoDB/Google/Resend/Mantle descriptions are good and
 match code. ADD wallet providers (signature happens client-side; seed
 phrases never touch KAIZEN servers) and Render (hosting). Reword Mantle
 entry to credential records per frozen roles.

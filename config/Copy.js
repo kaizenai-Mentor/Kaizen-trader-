@@ -1,3 +1,5 @@
+[Historical planning document: superseded by the current implementation and the retired integrations cleanup.]
+
 KAIZEN V2 — PUBLIC PAGES COPY (STEP 3)
 
 The complete rewritten copy for the five public pages, written after the Step 2
@@ -34,7 +36,7 @@ KAIZEN - Trade Better. Every Day.
 
 LIVE BADGE
 Removed from the hero entirely (owner decision, 18 Sep 2026)
-[was: "Now Live · Free to Start", before that "Now Live · Powered by Zero Authority DAO & Mantle"]
+[The previous badge was removed.]
 
 HERO HEADLINE
 Most traders know their rules.
@@ -125,8 +127,7 @@ Never generic advice.
 Your KAIZEN Score updates after every session, across five dimensions.
 Improvement becomes visible — and over time, provable.
 
-[was four steps ending in "Earn verifiable on-chain reputation through
-ZA DAO." The loop now ends on improvement. Credentials are the consequence,
+[The loop now ends on improvement. Credentials are the consequence,
 not the payoff.]
 
 
@@ -156,8 +157,8 @@ KAIZEN Score Progression
 Five dimensions, updated every session. A rising score means rising
 consistency — not luck.
 
-[The fifth item — "On-Chain Reputation via ZA DAO & Mantle" — is REMOVED
-from this list. Infrastructure is not something the AI tracks.]
+[The former on-chain reputation item is removed from this list.
+Infrastructure is not something the AI tracks.]
 
 
 --- SECTION: WHO KAIZEN IS FOR ----------------------------------------------
@@ -303,17 +304,6 @@ public testnet while the system is young. Your journal text is never
 written to any blockchain.
 [Sepolia explorer link removed, per D4]
 
-CARD 3 — Your Web3 Reputation
-Already active in Web3? Link your Zero Authority profile to add that
-reputation to your KAIZEN identity. Entirely optional — for traders who
-just want the journaling and coaching, nothing changes.
-
-[This section previously credited ZA DAO with issuing trader credentials on
-Stacks — the wrong role for all three chains. Now matches the frozen
-architecture: Stacks = wallet identity, Mantle = credential records,
-ZA = optional external reputation.]
-
-
 --- SECTION: MISSION --------------------------------------------------------
 
 "KAIZEN scores process, not P&L — because improvement is the one thing
@@ -446,10 +436,6 @@ Earned milestones can be recorded on the Mantle blockchain so anyone can
 independently verify them. Records currently run on a public testnet while
 the system is young. Journal text is never written to any blockchain.
 
-Your Web3 Reputation
-Optionally link your Zero Authority profile to add your Web3 reputation to
-your KAIZEN identity. Never required. Never part of your score.
-
 [replaces the "On-Chain Reputation — Dual Blockchain" section; all chain
 roles corrected; Sepolia links removed]
 
@@ -507,9 +493,7 @@ users to:
   Behavior, and Learning & Consistency
 - Engage in psychology sessions focused on trading mindset
 - Track their progress over time, including streaks and milestones
-- Optionally connect wallets to verify their identity, link an external
-  Zero Authority DAO profile, and view credentials recorded on the Mantle
-  blockchain
+- View credentials recorded on the Mantle blockchain where supported
 - Access charting tools and market news
 
 §3 KAIZEN IS NOT FINANCIAL ADVICE — ADD ONE SENTENCE after the existing
@@ -541,10 +525,6 @@ Milestones and credentials you earn may be recorded on the Mantle blockchain
 in hashed, anonymized form so they can be independently verified. These
 records currently run on a public testnet. Raw journal content and psychology
 session text are never written to any blockchain.
-
-If you choose to link a Zero Authority DAO profile, your public ZA reputation
-data will be displayed on your profile. This connection is optional and can
-be removed at your request. ZA reputation never affects your KAIZEN Score.
 
 §11 THIRD-PARTY SERVICES — ADD to the list:
 - Render (application hosting)

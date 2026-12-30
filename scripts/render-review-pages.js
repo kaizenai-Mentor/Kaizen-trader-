@@ -146,8 +146,6 @@ const mantleRecent = [
   { kind: 'milestone', txHash: '0xabc', milestoneType: '10_sessions', score: 55, timestamp: 1789500000000 }
 ];
 
-const zaData = { id: 'ZA-1042', name: 'Kaizen', xp: 3200, rank: 'Specialist', endorsements: 7, bounties: 4 };
-
 const pages = {
   'dashboard': {
     user, sessions: sessions.slice(0, 5), score, dimensionLabels: DIMENSION_LABELS,
@@ -190,13 +188,13 @@ const pages = {
     dateRange: 'Oct 18 – Oct 24, 2026',
     title: 'Weekly Review'
   },
-  'trading-system': { user, system, saved: false, title: 'My Trading System' },
+  'trading-system': { user, coachProfile: user, system, saved: false, title: 'My Trading System' },
   'reputation': {
     user, profileUser: user, disciplineScore: 72, totalSessions: 48, streak: 6,
     mantleEvents, mantleUserStats: { currentScore: 72, sessionCount: 48, milestoneCount: 2 },
     mantleRecent, mantleNote: null, mantleNetwork: 'Mantle Sepolia (testnet)',
     mantleExplorer: 'https://sepolia.mantlescan.xyz/address/0x65fe9Ccd1701C680fb137dD9f0D571d9045c5A0E',
-    zaData, reputation: zaData, linkError: null, linkSuccess: true, title: 'Wallets & Verification'
+    title: 'Reputation'
   }
 };
 
