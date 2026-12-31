@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const User = require('../models/User');
-const { parseConfiguration, cleanupField, FIELD, WRITE_ACK, BACKUP_ACK, DEPLOY_ACK } = require('../scripts/remove-retired-user-field');
+const { parseConfiguration, cleanupField, FIELD, WRITE_ACK, BACKUP_ACK, NO_BACKUP_ACK, DEPLOY_ACK } = require('../scripts/remove-retired-user-field');
 
 const env = { FIELD_CLEANUP_MONGODB_URI: 'mongodb://fictional-host/kaizen_test_abcdefgh', FIELD_CLEANUP_DATABASE: 'kaizen_test_abcdefgh' };
 
@@ -24,6 +24,15 @@ test('cleanup requires explicit safe database and remains dry-run by default', (
   for (const key of ['FIELD_CLEANUP_ACK', 'FIELD_CLEANUP_BACKUP_ACK', 'FIELD_CLEANUP_DEPLOY_ACK']) {
     assert.throws(() => parseConfiguration({ ...approved, [key]: '' }, ['--apply']));
   }
+  assert.equal(parseConfiguration(approved, ['--apply']).noBackupAccepted, false);
+  const noBackup = { ...env, FIELD_CLEANUP_ACK: WRITE_ACK, FIELD_CLEANUP_NO_BACKUP_ACK: NO_BACKUP_ACK, FIELD_CLEANUP_DEPLOY_ACK: DEPLOY_ACK };
+  assert.equal(parseConfiguration(noBackup, ['--apply']).noBackupAccepted, true);
+  for (const key of ['FIELD_CLEANUP_ACK', 'FIELD_CLEANUP_NO_BACKUP_ACK', 'FIELD_CLEANUP_DEPLOY_ACK']) {
+    assert.throws(() => parseConfiguration({ ...noBackup, [key]: '' }, ['--apply']));
+  }
+  assert.throws(() => parseConfiguration({ ...noBackup, FIELD_CLEANUP_BACKUP_ACK: BACKUP_ACK }, ['--apply']));
+  assert.throws(() => parseConfiguration({ ...approved, FIELD_CLEANUP_NO_BACKUP_ACK: 'incorrect' }, ['--apply']));
+  assert.throws(() => parseConfiguration({ ...noBackup, FIELD_CLEANUP_DATABASE: 'another_db' }, ['--apply']));
 });
 
 test('dry-run counts without modifying; apply unsets only retired field', async () => {

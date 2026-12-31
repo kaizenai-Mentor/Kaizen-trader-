@@ -9,10 +9,12 @@ be present with an empty or nonempty value; the cleanup removes both.
 
 1. Test the dry-run and write operation on the independently verified disposable
    cluster with fictional user documents. Never use production data for the test.
-2. Verify that a private, recent backup of the production database exists and
-   that its restore procedure works. An export alone is not a verified restore.
-   Atlas Free tier may not include automated backups; investigate a secure manual
-   backup and any costs before proceeding. Do not put data or credentials in chat.
+2. Prefer a private, recent backup of the production database with a verified
+   restore procedure. An export alone is not a verified restore. If the owner
+   explicitly accepts proceeding without a verified backup, acknowledge that
+   risk honestly using the alternative below; removed field values and any other
+   data affected by an unexpected failure may be unrecoverable. Atlas Free tier
+   may not include automated backups. Do not put data or credentials in chat.
 3. Verify the exact production cluster, database, and `users` collection using
    trusted Atlas and Render configuration. Counts alone do not identify a target.
 4. Deploy the application version that no longer defines the field, and ensure
@@ -28,8 +30,8 @@ be present with an empty or nonempty value; the cleanup removes both.
    collections, or a database. It reports counts, not usernames or field values.
    The operation is not transactional across the collection. An interruption or
    permission error can leave some records changed. Verify `remaining: 0` and
-   repeat only after checking the target and the backup. Backups and third-party
-   systems, if any, are not modified by this operation.
+   repeat only after checking the target and recovery situation. Backups and
+   third-party systems, if any, are not modified by this operation.
 
 ## Disposable Atlas check
 
@@ -56,10 +58,11 @@ backup. It does not itself execute the production CLI.
 
 `scripts/remove-retired-user-field.js` is manual and is never called by the app.
 It defaults to dry-run, takes no production URI from the app's environment,
-prints no connection string or field values, and requires all three explicit
-acknowledgements before the `--apply` write. Those acknowledgements do not verify
-that a backup is usable, the target is correct, or old application instances are
-stopped; the operator must independently verify each condition.
+prints no connection string or field values, and requires explicit write and
+deployment acknowledgements plus exactly one backup-status acknowledgement
+before the `--apply` write. These acknowledgements do not verify the target,
+backup status, owner approval, or that old application instances have stopped;
+the operator must independently verify each condition.
 
 Configure `FIELD_CLEANUP_MONGODB_URI` privately and `FIELD_CLEANUP_DATABASE` to
 the same database name found in the URI. Do not save credentials in tracked
@@ -70,13 +73,20 @@ run the dry-run only:
 node scripts/remove-retired-user-field.js
 ```
 
-For a previously approved and backed-up target only, the write additionally
-requires:
+For a previously approved target, the write additionally requires:
 
 - `FIELD_CLEANUP_ACK=remove-retired-user-field-only`
-- `FIELD_CLEANUP_BACKUP_ACK=verified-restorable-backup`
 - `FIELD_CLEANUP_DEPLOY_ACK=old-app-instances-stopped`
+- exactly one of `FIELD_CLEANUP_BACKUP_ACK=verified-restorable-backup` or, only
+  with explicit informed owner approval to proceed without one,
+  `FIELD_CLEANUP_NO_BACKUP_ACK=accept-unrecoverable-data-loss`
 - the `--apply` argument
+
+Never claim a verified backup exists when it does not. The no-backup option
+prints a warning and does not establish a recovery path; the owner accepts
+that field values and other data affected by an unexpected failure could be
+permanently lost. It does not waive target verification, release checks, or
+stopping old application instances.
 
 After use, clear the URI and acknowledgements from the shell. Deleting this
 field does not remove records held by any third party or from backups. Retain

@@ -7,6 +7,7 @@ const FILTER = { [FIELD]: { $exists: true } };
 const UPDATE = { $unset: { [FIELD]: '' } };
 const WRITE_ACK = 'remove-retired-user-field-only';
 const BACKUP_ACK = 'verified-restorable-backup';
+const NO_BACKUP_ACK = 'accept-unrecoverable-data-loss';
 const DEPLOY_ACK = 'old-app-instances-stopped';
 
 function parseConfiguration(env, args) {
@@ -28,10 +29,12 @@ function parseConfiguration(env, args) {
     throw new Error('Explicit database name must match the URI and must not be a system database');
   }
   const apply = args.includes('--apply');
-  if (apply && (env.FIELD_CLEANUP_ACK !== WRITE_ACK || env.FIELD_CLEANUP_BACKUP_ACK !== BACKUP_ACK || env.FIELD_CLEANUP_DEPLOY_ACK !== DEPLOY_ACK)) {
-    throw new Error('Write, verified backup and deployment acknowledgements are required');
+  const backupVerified = env.FIELD_CLEANUP_BACKUP_ACK === BACKUP_ACK && !env.FIELD_CLEANUP_NO_BACKUP_ACK;
+  const noBackupAccepted = env.FIELD_CLEANUP_NO_BACKUP_ACK === NO_BACKUP_ACK && !env.FIELD_CLEANUP_BACKUP_ACK;
+  if (apply && (env.FIELD_CLEANUP_ACK !== WRITE_ACK || env.FIELD_CLEANUP_DEPLOY_ACK !== DEPLOY_ACK || !(backupVerified || noBackupAccepted))) {
+    throw new Error('Write, deployment and exactly one backup or no-backup risk acknowledgement are required');
   }
-  return { uri, databaseName, apply };
+  return { uri, databaseName, apply, noBackupAccepted };
 }
 
 async function cleanupField(users, apply) {
@@ -49,6 +52,9 @@ async function main() {
   const client = new MongoClient(config.uri, { serverSelectionTimeoutMS: 15000 });
   try {
     await client.connect();
+    if (config.apply && config.noBackupAccepted) {
+      console.warn('WARNING: Proceeding without a verified restorable backup. Data loss may be unrecoverable.');
+    }
     const result = await cleanupField(client.db(config.databaseName).collection('users'), config.apply);
     console.log(config.apply ? 'APPLY' : 'DRY RUN — no data changed');
     for (const [name, count] of Object.entries(result)) console.log(`${name}: ${count}`);
@@ -69,4 +75,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseConfiguration, cleanupField, FIELD, WRITE_ACK, BACKUP_ACK, DEPLOY_ACK };
+module.exports = { parseConfiguration, cleanupField, FIELD, WRITE_ACK, BACKUP_ACK, NO_BACKUP_ACK, DEPLOY_ACK };
