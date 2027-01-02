@@ -10,6 +10,11 @@ function getSavedTheme() {
     ? 'light' : 'dark';
 }
 
+function updateThemeIcon(theme) {
+  var icon = document.getElementById('themeIcon');
+  if (icon) icon.textContent = theme === 'light' ? '☀' : '☾';
+}
+
 const savedTheme = getSavedTheme();
 document.documentElement.setAttribute('data-theme', savedTheme);
 updateThemeIcon(savedTheme);

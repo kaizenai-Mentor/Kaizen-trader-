@@ -117,10 +117,6 @@ const UserSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  zaUserId: {
-    type: String,
-    default: ''
-  },
   createdAt: {
     type: Date,
     default: Date.now
@@ -186,10 +182,9 @@ const UserSchema = new mongoose.Schema({
   }]
 }, { timestamps: true });
 
-UserSchema.pre('save', async function(next) {
-  if (!this.isModified('password') || !this.password) return next();
+UserSchema.pre('save', async function() {
+  if (!this.isModified('password') || !this.password) return;
   this.password = await bcrypt.hash(this.password, 12);
-  next();
 });
 
 UserSchema.methods.comparePassword = async function(candidatePassword) {

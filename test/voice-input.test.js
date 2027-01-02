@@ -112,7 +112,7 @@ test('voice controls render on both KAIZEN AI modes and the two session steps', 
   for (const view of ['views/kaizen-ai.ejs', 'views/session-record.ejs', 'views/session-reflect.ejs']) {
     ejs.compile(fs.readFileSync(view, 'utf8'), { filename: view });
     assert.match(fs.readFileSync(view, 'utf8'), /voice-input\.js/);
-    assert.match(fs.readFileSync(view, 'utf8'), /browser may send audio/);
+    if (view === 'views/kaizen-ai.ejs') assert.match(fs.readFileSync(view, 'utf8'), /browser may send audio/);
   }
   const ai = fs.readFileSync('views/kaizen-ai.ejs', 'utf8');
   assert.equal((ai.match(/target: 'ai-input'/g) || []).length, 2);
@@ -250,4 +250,32 @@ test('a stalled stop preserves provisional speech and unlocks the form', () => {
   assert.match(env.a.status.textContent, /provisional/);
   recognition.onend();
   assert.equal(env.a.target.value, 'Existing text I closed early');
+});
+
+test('session pages hide device language and visible voice notices, but retain accessible status', () => {
+  const path = require('path');
+  const session = { _id: 's', sessionType: 'LIVE', asset: 'AUDJPY', notes: '', plan: { skipped: true } };
+  for (const view of ['views/session-record.ejs', 'views/session-reflect.ejs']) {
+    const filename = path.resolve(view);
+    const html = ejs.render(fs.readFileSync(filename, 'utf8'), { session, user: { id: 'u', username: 'Trader' }, lang: 'en', t: k => k }, { filename });
+    assert.doesNotMatch(html, /data-voice-language=|Device language|k-voice-privacy/);
+    assert.match(html, /data-voice-target=/);
+    assert.match(html, /role="status" aria-live="polite"/);
+    assert.match(html, /k-voice-status--sr-only/);
+    if (view === 'views/session-record.ejs') assert.match(html, /detected from your notes/);
+  }
+});
+
+
+test('detected from your notes updates as the record text changes', () => {
+  const html = fs.readFileSync('views/session-record.ejs', 'utf8');
+  const script = html.match(/\(function \(\) \{\s*var notes = document.getElementById\('notes'\);[\s\S]*?notes.addEventListener\('input', detect\);\s*detect\(\);/)[0] + '\n})();';
+  const elements = { notes: { value: '', addEventListener(type, cb) { this[type] = cb; } }, asset: { value: '' }, timeframe: { value: 'N/A' }, autodetect: { textContent: '' } };
+  vm.runInNewContext(script, { document: { getElementById: id => elements[id] } });
+  assert.equal(elements.autodetect.textContent, '');
+  elements.notes.value = 'AUDJPY on 4h'; elements.notes.input();
+  assert.equal(elements.autodetect.textContent, 'AUDJPY · 4H — detected from your notes ✓');
+  elements.notes.value = 'No instrument'; elements.notes.input();
+  assert.equal(elements.autodetect.textContent, '');
+  assert.equal(elements.timeframe.value, 'N/A');
 });

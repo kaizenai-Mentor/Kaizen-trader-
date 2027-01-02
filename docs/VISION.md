@@ -223,16 +223,13 @@ the score engine proves itself (config/App.js B8).
 External trading data (brokers/exchanges/platforms, future) exists to compare
 **plan vs behavior vs outcome** — not to show P&L.
 
-## 11. Wallets, Mantle, Zero Authority
+## 11. Identity and Mantle
 
-- **Wallets:** one universal wallet interface (Stacks now; EVM and other
-  networks later). **Private by default** — the user decides what becomes
-  publicly verifiable. A wallet is never the reason somebody uses KAIZEN.
+- **Identity:** any future wallet identity experience must be private by
+  default. Wallet integrations are not currently offered.
 - **Mantle:** KAIZEN calculates; Mantle records selected credentials as
   immutable evidence ("Credential earned: Consistent Risk Management").
   Underlying data stays in KAIZEN.
-- **Zero Authority:** stays optional — broader Web3 reputation complementing
-  KAIZEN's trading-development reputation. Never required for core KAIZEN.
 
 ## 12. Capital economics — separated and deferred
 

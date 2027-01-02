@@ -23,6 +23,7 @@ test('shared navigation replaces dossier with Chart in the mobile tab bar', () =
   const mobile = html.match(/<nav class="k-mobile-tabbar"[\s\S]*?<\/nav>/)[0];
   assert.match(mobile, /href="\/chart"[^>]*data-tab-match="\^\/chart/);
   assert.match(mobile, /nav\.chart/);
+  assert.deepEqual([...mobile.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), ['/dashboard', '/dashboard/sessions', '/chart', '/dashboard/sessions/new', '/kaizen-ai', '/leaderboard']);
   assert.doesNotMatch(html, /\/za\/reputation|>Dossier</i);
   assert.match(html, /class="popup-item"[^>]*>[\s\S]*?nav\.chart/);
 });
@@ -55,8 +56,12 @@ test('theme changes replace the old TradingView host immediately, even without a
     createElement: () => ({ id: '', style: {} })
   };
   const TradingView = { widget: function (opts) { instances.push(opts); } };
-  const window = { TradingView };
+  let iconRenders = 0;
+  const window = { TradingView, feather: { replace() { iconRenders++; } } };
   vm.runInNewContext(script, { document, window, TradingView });
+  assert.equal(iconRenders, 1);
+  assert.equal(instances.length, 0);
+  window.kaizenChartReady();
   assert.equal(instances[0].theme, 'dark');
   const originalHost = container.children[0];
   theme = 'light';
@@ -70,4 +75,30 @@ test('theme changes replace the old TradingView host immediately, even without a
   assert.equal(instances[2].theme, 'dark');
   assert.equal(container.children.length, 1);
   assert.equal(container.children[0].id, instances[2].container_id);
+});
+
+test('shared theme toggle initializes and switches without a missing icon helper', () => {
+  const source = fs.readFileSync('public/js/app.js', 'utf8').split('// POPUP MENU')[0];
+  const attrs = {}; const icon = { textContent: '' }; const storage = {};
+  const document = { documentElement: { setAttribute(k, v) { attrs[k] = v; }, getAttribute(k) { return attrs[k]; } }, getElementById(id) { return id === 'themeIcon' ? icon : null; } };
+  const localStorage = { getItem(k) { return storage[k]; }, setItem(k, v) { storage[k] = v; } };
+  const window = { matchMedia() { return { matches: false }; }, __onThemeChange(v) { this.last = v; } };
+  const sandbox = { document, localStorage, window };
+  vm.runInNewContext(source, sandbox);
+  assert.equal(attrs['data-theme'], 'dark');
+  sandbox.toggleTheme();
+  assert.equal(attrs['data-theme'], 'light'); assert.equal(storage['kaizen-theme'], 'light');
+  assert.equal(window.last, 'light'); assert.equal(icon.textContent, '☀');
+});
+
+test('chart icons render and an error is visible if TradingView fails', () => {
+  const html = render('views/chart.ejs');
+  const script = html.match(/<script>\s*\(function \(\) \{\s*var widget = null;([\s\S]*?)<\/script>/)[0].replace(/^<script>/, '').replace(/<\/script>$/, '');
+  let icons = 0; const container = { textContent: '' };
+  const document = { getElementById() { return container; } };
+  const window = { feather: { replace() { icons++; } } };
+  vm.runInNewContext(script, { document, window });
+  assert.equal(icons, 1);
+  window.kaizenChartFailed();
+  assert.match(container.textContent, /could not load/);
 });

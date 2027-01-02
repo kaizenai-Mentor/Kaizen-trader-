@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const mongoose = require('mongoose');
-const MongoStore = require('connect-mongo');
+const { MongoStore } = require('connect-mongo');
 const morgan = require('morgan');
 const helmet = require('helmet');
 const passport = require('passport');
@@ -192,15 +192,13 @@ app.post('/settings/trading-style', (req, res) => res.redirect(307, '/settings/t
 // Routes
 const authRoutes = require('./routes/auth');
 const dashboardRoutes = require('./routes/dashboard');
-const zaRoutes = require('./routes/za');
+const reputationRoutes = require('./routes/reputation');
 
 app.use('/auth', authRoutes);
 app.use('/dashboard', dashboardRoutes);
-app.use('/za', zaRoutes);
+app.use('/reputation', reputationRoutes);
 const chartRoutes = require('./routes/chart');
 app.use('/chart', chartRoutes);
-const walletRoutes = require('./routes/wallet');
-app.use('/api/wallet', walletRoutes);
 
 // Referral link handler
 app.get('/join/:username', (req, res) => {
@@ -276,7 +274,6 @@ app.get('/trader/:username', async (req, res) => {
         streak: profileUser.streak || 0,
         badges: profileUser.badges || [],
         memberSince: profileUser.createdAt,
-        zaUserId: profileUser.zaUserId || null,
         complianceRate
       },
       recentActivity,
@@ -351,42 +348,6 @@ app.post('/goals/:id/status', (req, res) => {
 app.post('/psychology/ask', (req, res) => {
   // Merged: psychology conversations live inside KAIZEN AI now.
   res.status(410).json({ error: 'This conversation now lives inside KAIZEN AI — open /kaizen-ai.' });
-});
-
-// Keeps on-chain activity fresh for every active, consented wallet.
-// Schedule e.g. every 6 hours. Polite pacing: sequential wallets, short pause.
-app.get('/cron/index-wallets', async (req, res) => {
-  if (req.query.key !== process.env.CRON_KEY) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-
-  try {
-    const ConnectedWallet = require('./models/ConnectedWallet');
-    const { syncWallet } = require('./services/activityIndexer');
-
-    const wallets = await ConnectedWallet.find({
-      status: 'active',
-      'consent.activityAnalysis': true
-    });
-
-    let synced = 0;
-    let failed = 0;
-    for (const wallet of wallets) {
-      try {
-        await syncWallet(wallet);
-        synced++;
-      } catch (err) {
-        failed++;
-        console.error(`Cron index failed for wallet ${wallet._id}:`, err.message);
-      }
-      await new Promise(r => setTimeout(r, 1000)); // stay under public rate limits
-    }
-
-    res.json({ ok: true, wallets: wallets.length, synced, failed });
-  } catch (err) {
-    console.error('Cron index-wallets error:', err.message);
-    res.status(500).json({ error: 'Indexing cron failed' });
-  }
 });
 
 app.get('/cron/weekly-email', async (req, res) => {
@@ -794,7 +755,6 @@ app.get('/trader/:username', async (req, res) => {
         streak: profileUser.streak || 0,
         badges: profileUser.badges || [],
         memberSince: profileUser.createdAt,
-        zaUserId: profileUser.zaUserId || null,
         complianceRate
       },
       recentActivity,

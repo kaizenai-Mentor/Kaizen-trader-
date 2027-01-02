@@ -93,7 +93,7 @@ test('the support form uses the branded select class', async () => {
 });
 
 test('anonymous reputation access redirects to login', async () => {
-  const { res } = await get('/za/reputation/507f1f77bcf86cd799439011');
+  const { res } = await get('/reputation/507f1f77bcf86cd799439011');
   assert.ok([301, 302].includes(res.status));
   assert.match(res.headers.get('location') || '', /login/);
 });
@@ -298,4 +298,20 @@ test('Google sign-in without configuration reports the problem on registration',
   assert.strictEqual(start.res.headers.get('location'), '/auth/register?google=unavailable');
   const result = await get('/auth/register?google=unavailable');
   assert.ok(result.body.includes('Google sign-in is not configured here'));
+});
+
+test('retired Stacks wallet routes and indexing job are not mounted', async () => {
+  const status = await get('/api/wallet/status');
+  const cron = await get('/cron/index-wallets');
+  assert.strictEqual(status.res.status, 404);
+  assert.strictEqual(cron.res.status, 404);
+  const bundle = await get('/vendor/stacks-connect.js');
+  assert.strictEqual(bundle.res.status, 404);
+});
+
+test('retired Zero Authority integration endpoints are no longer available', async () => {
+  for (const path of ['/za/bounties', '/za/reputation/507f1f77bcf86cd799439011', '/za/link']) {
+    const result = await get(path);
+    assert.strictEqual(result.res.status, 404);
+  }
 });

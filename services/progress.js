@@ -120,6 +120,29 @@ function typePerformance(sessions) {
   return { types, insight };
 }
 
+/** Last actual recorded snapshot per UTC calendar period; no synthetic scores. */
+function snapshotTimeframes(points) {
+  const ordered = (points || []).filter(p => p && p.t && Number.isFinite(new Date(p.t).getTime()) && Number.isFinite(p.v))
+    .slice().sort((a, b) => new Date(a.t) - new Date(b.t));
+  function group(period) {
+    const buckets = new Map();
+    for (const p of ordered) {
+      const d = new Date(p.t);
+      const day = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+      let key;
+      if (period === 'daily') key = day.toISOString().slice(0, 10);
+      else if (period === 'weekly') {
+        day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+        key = day.toISOString().slice(0, 10);
+      } else if (period === 'monthly') key = day.toISOString().slice(0, 7);
+      else key = String(day.getUTCFullYear());
+      buckets.set(key, { t: d, label: period === 'yearly' ? String(d.getUTCFullYear()) : d.toISOString().slice(0, 10), v: p.v });
+    }
+    return [...buckets.values()];
+  }
+  return Object.fromEntries(['daily', 'weekly', 'monthly', 'yearly'].map(k => [k, group(k)]));
+}
+
 /** Next session milestone (shared with the Cockpit). */
 function nextSessionMilestone(totalSessions) {
   const next = SESSION_MILESTONES.find(m => m > totalSessions);
@@ -149,6 +172,7 @@ module.exports = {
   SESSION_MILESTONES,
   DIMENSIONS,
   timeline,
+  snapshotTimeframes,
   movement,
   typePerformance,
   nextSessionMilestone,

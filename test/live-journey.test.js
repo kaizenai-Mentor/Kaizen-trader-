@@ -14,25 +14,24 @@ const assert = require('node:assert');
 
 const TEST_URI = process.env.TEST_MONGODB_URI || '';
 const PROD_URI = process.env.MONGODB_URI || '';
+const { validate } = require('./helpers/throwawayMongo');
 
-test('journey test refuses to run against the production database', () => {
-  if (TEST_URI && PROD_URI && TEST_URI === PROD_URI) {
-    assert.fail('TEST_MONGODB_URI must NOT be the production MONGODB_URI');
-  }
-  assert.ok(true);
+test('journey validates destructive test target before connecting', () => {
+  if (TEST_URI) validate(TEST_URI, PROD_URI, process.env.TEST_MONGODB_DESTRUCTIVE_ACK);
 });
 
 test('whole-site journey: register → plan(custom risk) → record(screenshot) → detail → English-only', {
   skip: TEST_URI ? false : 'TEST_MONGODB_URI not set (throwaway DB required)'
 }, async (t) => {
-  assert.notStrictEqual(TEST_URI, PROD_URI, 'refusing production database');
+  validate(TEST_URI, PROD_URI, process.env.TEST_MONGODB_DESTRUCTIVE_ACK);
 
   process.env.MONGODB_URI = TEST_URI;
   process.env.PORT = '0';
   const mongoose = require('mongoose');
-  const app = require('../server');
-  await mongoose.connect(TEST_URI);
-  await mongoose.connection.dropDatabase();
+  const { prepareLiveJourney } = require('./helpers/prepareLiveJourney');
+  // The server starts its own connection on import. Connect first: a second
+  // mongoose.connect() while the first is pending does not wait for it.
+  const app = await prepareLiveJourney(mongoose, TEST_URI, () => require('../server'));
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));

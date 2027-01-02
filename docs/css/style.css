@@ -1381,15 +1381,6 @@ select.form-input { cursor: pointer; }
 
 .badges-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 
-.za-badge {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  padding: 4px 10px;
-  background: var(--blue-pale);
-  color: var(--blue);
-  border: 1px solid var(--blue-border);
-}
-
 .rep-stat { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .rep-stat-label { font-family: var(--font-mono); font-size: 0.68rem; color: var(--ash); text-transform: uppercase; letter-spacing: 0.1em; }
 .rep-stat-val { font-weight: 600; color: var(--text-primary); }

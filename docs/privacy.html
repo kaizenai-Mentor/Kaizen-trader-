@@ -356,10 +356,10 @@
 
         <div class="legal-h4">Wallet Data</div>
         <ul>
-          <li>If you connect a wallet: the wallet address (stored encrypted)</li>
-          <li>Wallet verification nonces (stored only as cryptographic hashes)</li>
-          <li>Versioned consent records for each wallet connection</li>
-          <li>Wallet addresses are private by default and are never displayed publicly unless you explicitly choose to publish them</li>
+          <li>If you previously connected a wallet: the wallet address (stored encrypted)</li>
+          <li>Historical wallet verification nonces (stored only as cryptographic hashes)</li>
+          <li>Historical versioned consent records for wallet connections</li>
+          <li>Wallet addresses from prior connections are not displayed publicly</li>
         </ul>
 
         <div class="legal-h4">Usage Data</div>
@@ -371,7 +371,7 @@
 
         <div class="legal-h4">On-Chain Data</div>
         <ul>
-          <li>If you connect a Zero Authority DAO account, your ZA user ID and associated reputation data</li>
+          <li>If you previously linked an external reputation account, its historical identifier may remain in your account record</li>
           <li>A one-way cryptographic hash of your internal user ID may be recorded on the Mantle blockchain, along with earned credentials and milestones, all in anonymized form</li>
         </ul>
       </div>
@@ -404,9 +404,8 @@
 
         <p><strong>Resend:</strong> Used to send transactional emails such as welcome messages and weekly summaries. Your email address is shared with Resend solely for this purpose.</p>
 
-        <p><strong>Wallet providers:</strong> Wallet connection and verification happen through your wallet's own software. Signing happens on your device, KAIZEN never receives, transmits, or stores your seed phrase or private keys. We receive only your public wallet address and the signature needed to verify it.</p>
+        <p><strong>Former wallet connections:</strong> New wallet connection and activity indexing are no longer offered. Historical records remain subject to this policy and account deletion.</p>
 
-        <p><strong>Zero Authority DAO:</strong> If you choose to connect your ZA account, your ZA user ID is used to retrieve your public reputation data from the ZA DAO platform. We do not share your KAIZEN journal content or psychology session content with Zero Authority DAO.</p>
 
         <p><strong>Mantle Blockchain:</strong> A cryptographic hash of your user ID (not your actual identity, email, or any personal information) may be recorded on the Mantle blockchain along with earned credentials and milestones, so your progress can be independently verified. These records currently run on a public testnet. Raw journal text, psychology session content, and any personally identifiable information are never written to any blockchain.</p>
       </div>
@@ -417,7 +416,7 @@
           <li>Passwords are hashed using bcrypt and are never stored or transmitted in plain text</li>
           <li>Data is transmitted over encrypted HTTPS connections</li>
           <li>Account data is stored in MongoDB Atlas with access restricted to authorized systems</li>
-          <li>Connected wallet addresses are encrypted at rest (AES-256-GCM); lookups use keyed HMAC fingerprints rather than raw addresses; verification nonces are stored only as SHA-256 hashes</li>
+          <li>Historical wallet addresses were stored encrypted; wallet lookup fingerprints and verification nonces were stored as hashes</li>
           <li>We implement reasonable technical and organizational measures to protect your data, but no system can be guaranteed 100% secure</li>
         </ul>
       </div>

@@ -192,16 +192,7 @@
     <div style="background:var(--bg-card);border:1px solid rgba(59,130,246,0.15);padding:22px;margin-bottom:2px;">
       <div style="font-family:'DM Mono',monospace;font-size:0.58rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--ash);margin-bottom:14px;display:flex;align-items:center;gap:6px;">
         <i data-feather="link" width="12" height="12" style="color:var(--blue);"></i><%= t('help.onchain') %></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;">
-        <div style="background:var(--bg-surface);border:1px solid rgba(245,197,24,0.1);padding:14px;">
-          <div style="font-family:'DM Mono',monospace;font-size:0.5rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--ash);margin-bottom:6px;"><%= t('profile.za') %></div>
-          <% if (profileUser.zaUserId) { %>
-            <a href="https://zeroauthoritydao.com/profile/<%= profileUser.zaUserId %>" target="_blank" style="display:inline-flex;align-items:center;gap:5px;font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--gold);text-decoration:none;"><%= t('profile.viewProfile') %><i data-feather="external-link" width="10" height="10"></i>
-            </a>
-          <% } else { %>
-            <span style="font-size:0.75rem;color:var(--ash);"><%= t('profile.notConn') %></span>
-          <% } %>
-        </div>
+      <div style="display:grid;grid-template-columns:1fr;gap:2px;">
         <div style="background:var(--bg-surface);border:1px solid rgba(59,130,246,0.1);padding:14px;">
           <div style="font-family:'DM Mono',monospace;font-size:0.5rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--ash);margin-bottom:6px;"><%= t('profile.mantle') %></div>
           <a href="https://explorer.sepolia.mantle.xyz" target="_blank" style="display:inline-flex;align-items:center;gap:5px;font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--blue);text-decoration:none;"><%= t('profile.viewExplorer') %><i data-feather="external-link" width="10" height="10"></i>
@@ -230,7 +221,7 @@
   </main>
 
   <%- include('partials/footer') %>
-  <script src="/js/app.js"></script>
+  <script src="/js/app.js?v=9"></script>
   <script>
     if (window.feather) feather.replace();
 

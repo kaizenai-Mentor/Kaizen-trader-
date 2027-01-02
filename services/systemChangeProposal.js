@@ -38,7 +38,7 @@ async function confirmProposal({ Thread, TradingSystem, userId, threadId, propos
   if (!/^[a-f0-9]{32}$/.test(String(proposalId || ''))) return { status: 400, error: 'Invalid proposal.' };
   // Atomically claim once. A duplicate request cannot apply a second version.
   const thread = await Thread.findOneAndUpdate({ _id: threadId, userId, 'pendingSystemChange.id': proposalId, 'pendingSystemChange.status': 'pending' },
-    { $set: { 'pendingSystemChange.status': 'processing' } }, { new: true });
+    { $set: { 'pendingSystemChange.status': 'processing' } }, { returnDocument: 'after' });
   if (!thread) return { status: 409, error: 'That proposal is no longer available.' };
   const p = thread.pendingSystemChange;
   let error = 'Your Trading System changed since this proposal. Please review it again before saving.';
@@ -49,7 +49,7 @@ async function confirmProposal({ Thread, TradingSystem, userId, threadId, propos
       const updated = await TradingSystem.findOneAndUpdate(
         { _id: system._id, userId, version: p.version, [p.field]: system[p.field] },
         { $set: { [p.field]: p.value }, $inc: { version: 1 }, $push: { history: { version: p.version + 1, changeNote: 'Trader confirmed a KAIZEN AI suggestion.', snapshot: snapshotAfter(system, p) } } },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       );
       if (updated) {
         await Thread.updateOne({ _id: threadId, userId, 'pendingSystemChange.id': proposalId }, { $set: { 'pendingSystemChange.status': 'applied' } });

@@ -36,6 +36,8 @@ const goalSchema = new Schema({
     compliant: { type: Boolean, default: null },
     phase: { type: String, enum: ['RECORDED', 'REFLECTED'], default: 'RECORDED' }
   }],
+  // Structured guidance cache is separate from the historical guidance text.
+  guidanceCache: { type: Schema.Types.Mixed, default: null },
   guidance: { type: String, default: '' },
   guidanceAt: { type: Date, default: null }
 }, { timestamps: true });

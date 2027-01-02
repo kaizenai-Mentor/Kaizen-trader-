@@ -1,3 +1,5 @@
+[Historical planning document: superseded by the current implementation and the retired integrations cleanup.]
+
 KAIZEN V2 — CORE LOOP AUDIT (IN-APP STEP 2)
 
 Section-by-section audit of the core loop — dashboard.ejs, journal.ejs,
@@ -72,8 +74,7 @@ V2 feeds it richer signals (dimension trends, contradiction flags) and
 renames labels to KAIZEN Score language.
 
 1.3 Stats row: Discipline Score % (+ ELITE/CONSISTENT/BUILDING/DEVELOPING
-     tier), Current Streak (+ freeze states), Total Sessions, On-Chain
-     Rep card (→ /za/reputation)
+     tier), Current Streak (+ freeze states), Total Sessions
 VERDICT: CHANGE (major)
 - Score card → the KAIZEN dial + five dimension meters (components
   already exist: partials/k-dial, k-meters). Tier labels retire with V1.

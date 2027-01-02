@@ -1,3 +1,5 @@
+[Historical planning document: superseded by the current implementation and the retired integrations cleanup.]
+
 Yes. I think you have the right direction now. Let's stop jumping between ideas and freeze the product architecture first.
 
 One correction before the outline: I would make one universal Wallets section, not separate "Stacks Wallet" and "Other Wallets" sections.
@@ -13,8 +15,6 @@ Stacks · Ethereum · Base · Arbitrum · etc.
 Stacks is simply one of the supported networks.
 
 That gives KAIZEN room to expand without redesigning the identity system later.
-
-And for Zero Authority, we should treat it as an optional Web3 reputation/community layer, not something that needs to be forced into the core trading product.
 
 KAIZEN PRODUCT RESET — V1 BLUEPRINT
 
@@ -429,17 +429,6 @@ Credential / achievement recording
 
 ---
 
-Zero Authority
-
-External Web3 reputation
-
-> "This person has reputation/contribution within the broader Web3 ecosystem."
-
-
-
-
----
-
 KAIZEN
 
 The actual source of trader-performance intelligence
@@ -449,46 +438,6 @@ The actual source of trader-performance intelligence
 
 
 That distinction is critical.
-
-
----
-
-PHASE 10 — Zero Authority Integration
-
-Don't build this feature yet as a giant component.
-
-Make it a section in the profile:
-
-WEB3 REPUTATION
-
-Zero Authority
-
-Onchain Score: 742
-
-Community:
-✓ Contributor
-✓ 8 completed activities
-✓ 3 endorsements
-
-[View Zero Authority Profile]
-
-The important thing is that it adds another dimension to the person's identity.
-
-KAIZEN says:
-
-> "This is how you behave as a trader."
-
-
-
-Zero Authority can say:
-
-> "This is how you participate in Web3."
-
-
-
-Those are complementary.
-
-And if the API requires users to authenticate/link a ZA account, that's fine—we just shouldn't make it mandatory for someone who only wants KAIZEN's trading tools.
 
 
 ---
@@ -611,10 +560,6 @@ Cryptographically verified.
 Credential
 
 Recorded/anchored on Mantle.
-
-Web3 reputation
-
-Linked Zero Authority profile, if the user chooses to connect it.
 
 That's much stronger than:
 
@@ -768,8 +713,6 @@ Mantle
 
 Wallet verification
 
-Zero Authority integration
-
 
 REBUILD
 
@@ -847,11 +790,10 @@ KAIZEN
                            ↓
                      REPUTATION
                            │
-             ┌─────────────┼─────────────┐
-             ↓             ↓             ↓
-          WALLETS        MANTLE      ZERO AUTHORITY
-             │             │             │
-          Identity      Credentials   Web3 reputation
+             ┌─────────────┴─────────────┐
+             ↓                           ↓
+          IDENTITY                    MANTLE
+                                      Credentials
 
 The one-sentence definition:
 

@@ -155,6 +155,10 @@
       <i data-feather="list" width="17" height="17"></i>
       <span>Sessions</span>
     </a>
+    <a href="/chart" class="k-mob-tab" data-tab-match="^/chart(?:/|$)">
+      <i data-feather="bar-chart-2" width="17" height="17"></i>
+      <span><%= t('nav.chart') %></span>
+    </a>
     <a href="/dashboard/sessions/new" class="k-mob-tab k-mob-tab--cta" title="Log Session">
       <span class="k-mob-cta-pill">+</span>
       <span>Log</span>
@@ -166,10 +170,6 @@
     <a href="/leaderboard" class="k-mob-tab" data-tab-match="/leaderboard">
       <i data-feather="trending-up" width="17" height="17"></i>
       <span>Progress</span>
-    </a>
-    <a href="/chart" class="k-mob-tab" data-tab-match="^/chart(?:/|$)">
-      <i data-feather="bar-chart-2" width="17" height="17"></i>
-      <span><%= t('nav.chart') %></span>
     </a>
   </nav>
   <script>

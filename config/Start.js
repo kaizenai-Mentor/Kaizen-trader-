@@ -1,3 +1,5 @@
+[Historical planning document: superseded by the current implementation and the retired integrations cleanup.]
+
 Since i want to start with the public-facing pages, let's not jump straight into rewriting them blindly.
 
 We should do this:
@@ -21,8 +23,6 @@ What wallets do
 What Stacks does
 
 What Mantle does
-
-What Zero Authority does
 
 What the future vision is
 
@@ -732,36 +732,6 @@ Eventually:
 
 That gives you room for future financial integrations without forcing every trader to expose their wallet publicly.
 
-18. Zero Authority's position becomes even clearer
-
-Don't let ZA determine the KAIZEN score.
-
-Instead:
-
-```text
-KAIZEN SCORE
-     │
-     └── Trading reputation
-
-
-ZERO AUTHORITY
-     │
-     └── Web3 reputation
-
-```
-
-Then the user's profile can optionally say:
-
-> **Web3 Reputation**
->
-> Connected Zero Authority profile
-
-That's it initially.
-
-If ZA's API eventually provides something genuinely useful to the user, expand it.
-
-If not, don't make it central.
-
 19. Now the public website
 
 And this brings us exactly to where you want to start.
@@ -864,8 +834,6 @@ BLOCKCHAIN:
 **Stacks → wallet/identity infrastructure**
 
 **Mantle → credential records**
-
-**Zero Authority → optional external Web3 reputation**
 
 TRADER CARD:
 
